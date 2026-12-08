@@ -18,7 +18,8 @@ process.env.AWARE_TEST_TRAINING = path.join(data, 'training');
 fs.mkdirSync(process.env.AWARE_TEST_TRAINING, { recursive: true });
 for (const name of ['infosec.mp4', 'phishing.mp4', 'privacy.mp4', 'incident.mp4', 'secure-coding.mp4']) {
     const file = path.join(process.env.AWARE_TEST_TRAINING, name);
-    if (!fs.existsSync(file)) fs.writeFileSync(file, 'stand-in video');
+    // 'wx' writes only when the file is not there yet, in one step.
+    try { fs.writeFileSync(file, 'stand-in video', { flag: 'wx' }); } catch (e) { if (e.code !== 'EEXIST') throw e; }
 }
 process.env.AWARE_TEST_PACKS_PORT = String(port + 1);
 
