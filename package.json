@@ -26,6 +26,7 @@
     "@playwright/test": "^1.63.0"
   },
   "overrides": {
-    "sqlite3": "$sqlite3"
+    "sqlite3": "$sqlite3",
+    "tar": "^8.1.5"
   }
 }
