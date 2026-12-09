@@ -571,21 +571,37 @@
             .stats { grid-template-columns: 1fr 1fr; }
         }
     </style>
+    <link rel="stylesheet" href="/look.css">
 </head>
 <body>
 
     <!-- SIGN-IN: everything before somebody is in -->
-    <div id="auth-shell" class="center">
-        <div class="login">
-            <div class="brand">
-                <img src="/brand/logo-mono-navy-notagline.svg" alt="Offset Security">
-                <div class="product">Aware</div>
-                <div class="fw">Security awareness training for every employee</div>
+    <div id="auth-shell" class="auth">
+        <div class="auth-show" aria-hidden="true">
+            <div class="aurora"><i></i><i></i><i></i></div>
+            <div class="auth-show-in">
+                <div class="auth-mark"><span class="ptile"><svg class="pmark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m2.5 9.5 9.5-4.5 9.5 4.5-9.5 4.5z"/><path d="M6.5 11.5v4.3c0 1.6 2.5 3.2 5.5 3.2s5.5-1.6 5.5-3.2v-4.3M21.5 9.5v5"/></svg></span><b>Offset Aware</b></div>
+                <div class="auth-pitch">
+                    <h2>Security training, without the chasing.</h2>
+                    <p>Every person gets the courses for their job, with the quiz, the reminders and the record your auditor asks for.</p>
+                </div>
+                <div class="auth-card">
+                    <ul class="auth-ticks">
+                        <li><span class="tk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5L19 8"/></svg></span><span>Phishing course passed</span></li>
+                        <li><span class="tk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5L19 8"/></svg></span><span>Reminders sent to those due</span></li>
+                        <li><span class="tk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5L19 8"/></svg></span><span>Training history ready for the audit</span></li>
+                    </ul>
+                </div>
+                <div class="auth-foot"><span>On your own server</span><span>Open source</span><span>Your data never leaves</span></div>
             </div>
+        </div>
+        <div class="auth-main">
+        <div class="auth-form">
             <div class="auth-body">
                 <!-- LOGIN VIEW -->
                 <div id="login-view" class="active-view">
-                    <h2>Sign in</h2>
+                    <h2>Welcome back</h2>
+                    <p class="auth-lede">Sign in to Offset Aware.</p>
                     <div class="form-group">
                         <label for="login-id">Employee ID or username</label>
                         <input type="text" id="login-id" class="form-control" placeholder="e.g. EMP001" autocomplete="username">
@@ -628,13 +644,15 @@
                     <p id="force-msg" style="margin-top: 1rem; font-weight: 600; display: none;"></p>
                 </div>
             </div>
-            <div class="login-foot">&copy; 2026 Offset Security. All rights reserved.</div>
+        </div>
+        <div class="auth-legal">Offset Aware · Developed by Offset Security</div>
         </div>
     </div>
 
     <!-- THE PRODUCT: menu on the left, the screen on the right -->
     <div id="app-shell" class="app" hidden>
         <aside class="sidebar">
+            <div class="sidebar-head">
             <div class="brand on-dark side">
                 <span class="ptile"><svg class="pmark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m2.5 9.5 9.5-4.5 9.5 4.5-9.5 4.5z"/><path d="M6.5 11.5v4.3c0 1.6 2.5 3.2 5.5 3.2s5.5-1.6 5.5-3.2v-4.3M21.5 9.5v5"/></svg></span>
                 <div class="names">
@@ -642,9 +660,14 @@
                     <div class="fw">Security awareness training</div>
                 </div>
             </div>
+            </div>
+            <button type="button" class="jump" onclick="openPalette()">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg>
+                <span>Jump to…</span><kbd>Ctrl K</kbd>
+            </button>
             <nav class="nav scroll" id="side-nav"></nav>
             <nav class="nav pinned" id="side-pinned"></nav>
-            <div class="sidebar-user">
+            <div class="sidebar-user" hidden>
                 <span class="avatar" id="side-avatar" aria-hidden="true"></span>
                 <span class="who-text"><b id="side-name"></b><em id="side-role"></em></span>
             </div>
@@ -661,8 +684,21 @@
                     <div class="sub" id="page-sub"></div>
                 </div>
                 <div class="who" id="user-controls">
-                    <span id="user-greeting" class="who-name"></span>
-                    <button class="btn" onclick="logout()">Sign out</button>
+                    <button type="button" class="icon-btn" id="top-help" aria-label="Help" title="Help" onclick="navTo('help')">
+                        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 0 1 4.9.8c0 1.7-2.4 2.2-2.4 3.7M12 17h.01"/></svg>
+                    </button>
+                    <div class="acct">
+                        <button type="button" class="acct-btn" aria-haspopup="menu" aria-expanded="false" onclick="toggleAccount(event)">
+                            <span class="acct-av" id="acct-av" aria-hidden="true"></span>
+                            <span><span id="user-greeting" class="who-name"></span><br><span id="acct-role" class="who-role"></span></span>
+                            <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+                        </button>
+                        <div class="menu" id="acct-menu" role="menu" hidden>
+                            <button type="button" role="menuitem" onclick="openPalette()">Jump to a screen <kbd style="margin-left:auto">Ctrl K</kbd></button>
+                            <div class="sep"></div>
+                            <button type="button" role="menuitem" onclick="logout()">Sign out</button>
+                        </div>
+                    </div>
                 </div>
             </header>
             <main class="content">
@@ -1034,11 +1070,23 @@
                     </div>
 
                     <div id="admin-tab-settings" class="tab-content">
-                        <div class="st-tabs" id="settings-tabs" role="tablist">
+                        <div class="st-tabs gs-tabs" id="settings-tabs" role="tablist">
+                            <button type="button" data-pane="overview" onclick="showSettingsTab('overview')">Overview</button>
+                            <button type="button" data-pane="updates" onclick="showSettingsTab('updates')">Updates <span class="pill slate" id="gs-pill-updates" hidden></span></button>
+                            <button type="button" data-pane="https" onclick="showSettingsTab('https')">HTTPS <span class="pill slate" id="gs-pill-https" hidden></span></button>
+                            <button type="button" data-pane="email" onclick="showSettingsTab('email')">Outgoing email <span class="pill slate" id="gs-pill-email" hidden></span></button>
                             <button type="button" data-pane="passwords" onclick="showSettingsTab('passwords')">Password reset</button>
-                            <button type="button" data-pane="email" onclick="showSettingsTab('email')">Email</button>
-                            <button type="button" data-pane="https" onclick="showSettingsTab('https')">HTTPS</button>
-                            <button type="button" data-pane="updates" onclick="showSettingsTab('updates')">Updates</button>
+                        </div>
+
+                        <div class="st-pane" data-pane="overview">
+                            <div class="card gs-card">
+                                <div class="gs-card-h"><h2>Overview</h2><p>Everything in Settings at a glance. Click a box to change it.</p></div>
+                                <div class="gs-grid" id="gs-boxes"></div>
+                            </div>
+                            <div class="card gs-card">
+                                <div class="gs-card-h gs-card-bar"><div><h2>About this server</h2><p>The facts an auditor or your IT team asks for. Nothing here is sent anywhere.</p></div><span class="gs-copy"><span id="gs-copied" role="status"></span><button type="button" class="btn" onclick="copyServerDetails()">Copy details</button></span></div>
+                                <dl class="gs-facts" id="gs-facts"></dl>
+                            </div>
                         </div>
 
                         <div class="st-pane" data-pane="passwords">
@@ -1473,6 +1521,8 @@
                     document.getElementById('side-name').textContent = data.user.name;
                     document.getElementById('side-role').textContent = data.user.role === 'admin' ? 'Administrator' : 'Employee';
                     document.getElementById('side-avatar').textContent = initials(data.user.name);
+                    document.getElementById('acct-av').textContent = initials(data.user.name);
+                    document.getElementById('acct-role').textContent = data.user.role === 'admin' ? 'Admin' : 'Employee';
                     document.getElementById('side-version').textContent = data.version ? 'Offset Aware, version ' + data.version : '';
                     window.isSmtpConfigured = data.smtpConfigured;
                     buildNav(data.user.role);
@@ -1565,6 +1615,61 @@
             document.getElementById('page-sub').textContent = SCREENS[key].sub;
         }
 
+        // —— Account menu and the "Jump to" window ——
+        function toggleAccount(e) {
+            e.stopPropagation();
+            const menu = document.getElementById('acct-menu');
+            menu.hidden = !menu.hidden;
+            e.currentTarget.setAttribute('aria-expanded', String(!menu.hidden));
+        }
+        function closeAccount() {
+            document.getElementById('acct-menu').hidden = true;
+            document.querySelector('.acct-btn').setAttribute('aria-expanded', 'false');
+        }
+        document.addEventListener('click', closeAccount);
+
+        function openPalette() {
+            const shell = document.getElementById('app-shell');
+            if (shell.hidden || document.getElementById('palette')) return;
+            const screens = [...document.querySelectorAll('.sidebar .nav a')].map(a => a.dataset.key);
+            const box = document.createElement('dialog');
+            box.id = 'palette';
+            box.setAttribute('aria-label', 'Jump to a screen');
+            box.innerHTML = '<input type="search" placeholder="Jump to…" aria-label="Jump to a screen"><div role="listbox"></div>';
+            const input = box.querySelector('input');
+            const list = box.querySelector('div');
+            const draw = () => {
+                const q = input.value.trim().toLowerCase();
+                list.innerHTML = screens.filter(k => SCREENS[k].label.toLowerCase().includes(q))
+                    .map((k, i) => `<button type="button" role="option" data-key="${k}" class="${i === 0 ? 'on' : ''}">${icon(SCREENS[k].icon)}${SCREENS[k].label}</button>`).join('');
+            };
+            const go = (key) => { box.close(); if (key) navTo(key); };
+            input.addEventListener('input', draw);
+            box.addEventListener('keydown', (e) => {
+                const items = [...list.children];
+                const at = items.findIndex(x => x.classList.contains('on'));
+                if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                    e.preventDefault();
+                    if (!items.length) return;
+                    const next = (at + (e.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length;
+                    items.forEach((x, i) => x.classList.toggle('on', i === next));
+                } else if (e.key === 'Enter') {
+                    e.preventDefault();
+                    if (items[at]) go(items[at].dataset.key);
+                }
+            });
+            list.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) go(b.dataset.key); });
+            box.addEventListener('click', (e) => { if (e.target === box) box.close(); });
+            box.addEventListener('close', () => box.remove());
+            document.body.appendChild(box);
+            draw();
+            box.showModal();
+        }
+        document.addEventListener('keydown', (e) => {
+            if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); openPalette(); }
+            if (e.key === 'Escape') closeAccount();
+        });
+
         function initials(name) {
             return String(name || '').split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join('') || '?';
         }
@@ -1630,7 +1735,7 @@
         }
 
         // Settings and Courses are several screens' worth each, so they have tabs of their own.
-        let settingsTab = 'passwords';
+        let settingsTab = 'overview';
         let coursesTab = 'who';
         function showPane(screen, tab) {
             document.querySelectorAll(`#admin-tab-${screen} .st-pane`).forEach(p => { p.style.display = p.dataset.pane === tab ? 'block' : 'none'; });
@@ -1642,9 +1747,41 @@
         function openSettings(tab) { settingsTab = tab; navTo('settings'); }
         function openCourses(tab) { coursesTab = tab; navTo('courses'); }
 
+        // —— Settings overview. Reads this server only; it never checks for updates by itself ——
+        const gsText = (v) => String(v).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+        let serverFacts = [];
+        async function loadOverview() {
+            const read = (url) => fetch(url).then(r => r.ok ? r.json() : null).catch(() => null);
+            const [ver, cert, mail, rec] = await Promise.all([read('/api/admin/update/version'), read('/api/admin/certificate'), read('/api/admin/smtp'), read('/api/admin/records')]);
+            const version = ver && ver.current ? ver.current : 'Unknown';
+            const own = cert && cert.source === 'uploaded';
+            const certWord = !cert ? 'Unknown' : cert.problem ? 'Problem' : own ? 'Your own' : cert.source === 'self-signed' ? 'Self-made' : 'From settings';
+            const mailOn = !!(mail && mail.smtp_host);
+            const people = rec && Array.isArray(rec.users) ? rec.users.length : null;
+            const pill = (id, text, cls) => { const el = document.getElementById('gs-pill-' + id); el.hidden = false; el.className = 'pill ' + cls; el.textContent = text; };
+            pill('updates', version === 'Unknown' ? version : 'v' + version, 'slate');
+            pill('https', cert && cert.problem ? 'Problem' : 'On', cert && cert.problem ? 'red' : 'green');
+            pill('email', mailOn ? 'On' : 'Off', mailOn ? 'green' : 'slate');
+            const box = (tab, title, rows, link) => `<a class="gs-box" href="#" onclick="showSettingsTab('${tab}'); return false;"><div class="gs-box-h"><b>${title}</b></div><div class="gs-kv">${rows.map(([k, v]) => `<span>${k}</span><b>${gsText(v)}</b>`).join('')}</div><div class="gs-box-f"><span></span><span class="gs-link">${link} →</span></div></a>`;
+            document.getElementById('gs-boxes').innerHTML = [
+                box('updates', 'Updates', [['Version', version], ['Checks', 'Only when you press the button']], 'Check for updates'),
+                box('https', 'HTTPS', [['Address', location.origin], ['Certificate', certWord]], own ? 'Manage' : 'Add a certificate'),
+                box('email', 'Outgoing email', [['Server', mailOn ? mail.smtp_host : 'Not set'], ['Sender', (mail && mail.mail_from) || 'Not set']], mailOn ? 'Manage' : 'Set up email'),
+                box('passwords', 'Password reset', [['For', 'Someone who cannot sign in']], 'Reset a password')
+            ].join('');
+            serverFacts = [['Version', version], ['Address', location.origin], ['Certificate', certWord], ['Outgoing email', mailOn ? 'Set up' : 'Not set up']];
+            if (people !== null) serverFacts.push(['Employees', String(people)]);
+            document.getElementById('gs-facts').innerHTML = serverFacts.map(([k, v]) => `<div class="gs-fact"><dt>${k}</dt><dd>${gsText(v)}</dd></div>`).join('');
+        }
+        async function copyServerDetails() {
+            const done = document.getElementById('gs-copied');
+            try { await navigator.clipboard.writeText(serverFacts.map(([k, v]) => k + ': ' + v).join('\n')); done.textContent = 'Copied'; }
+            catch (e) { done.textContent = 'Could not copy'; }
+        }
+
         function switchAdminTab(tab) {
             currentAdminTab = tab;
-            if (tab === 'settings') { loadInstalledVersion(); loadCertificate(); showSettingsTab(settingsTab); }
+            if (tab === 'settings') { loadInstalledVersion(); loadCertificate(); loadOverview(); showSettingsTab(settingsTab); }
             if (tab === 'courses') { loadValidity(); loadModules(); showCoursesTab(coursesTab); }
             if (tab === 'escalation') loadEscalation();
             document.querySelectorAll('.tab-content').forEach(el => el.style.display = 'none');
