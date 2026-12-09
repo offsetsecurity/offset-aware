@@ -304,7 +304,7 @@ test('Courses lists the course packs and who each set of training applies to', a
     await page.goto('/');
     // Courses is a screen of its own in the menu, not part of Settings.
     await page.locator('.sidebar a[data-key="settings"]').click();
-    await expect(page.locator('#settings-tabs button')).toHaveText(['Password reset', 'Email', 'HTTPS', 'Updates']);
+    await expect(page.locator('#settings-tabs button')).toHaveText([/^Overview/, /^Updates/, /^HTTPS/, /^Outgoing email/, /^Password reset/]);
     await page.locator('.sidebar a[data-key="courses"]').click();
     await expect(page.locator('#page-title')).toHaveText('Courses');
     // Courses has tabs of its own; the first is Who takes what.
@@ -339,7 +339,7 @@ test('Courses lists the course packs and who each set of training applies to', a
     await expect(page.locator('#packs-table')).toBeVisible();
     await page.evaluate(() => openSettings('email'));
     await expect(page.locator('#page-title')).toHaveText('Settings');
-    await expect(page.locator('#settings-tabs button.on')).toHaveText('Email');
+    await expect(page.locator('#settings-tabs button.on')).toHaveText(/^Outgoing email/);
     await expect(page.locator('#smtp-host')).toBeVisible();
     expect(errors).toEqual([]);
 });
@@ -453,6 +453,7 @@ test('Settings resets a password from an ID and an email, and shows the new one 
     await expect(page.locator('.sidebar a[data-key="settings"]')).toBeVisible();
     await expect(page.locator('.sidebar a[data-key="reset"]')).toHaveCount(0);
     await page.locator('.sidebar a[data-key="settings"]').click();
+    await page.evaluate(() => showSettingsTab('passwords'));
     await expect(page.locator('#reset-card')).toContainText("Reset someone's password");
     await page.locator('#reset-emp-id').fill('AS2');
     await page.locator('#reset-emp-email').fill('wrong@example.test');

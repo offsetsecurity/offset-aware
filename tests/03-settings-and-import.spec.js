@@ -112,3 +112,12 @@ test('the Settings and Escalation screens open and show what was saved', async (
     await expect(page.locator('#page-title')).toHaveText('Settings');
     expect(errors).toEqual([]);
 });
+
+test('Settings opens on an overview, and a box opens its section', async ({ page }) => {
+    await page.goto('/');
+    await page.locator('.sidebar a[data-key="settings"]').click();
+    await expect(page.locator('#gs-boxes .gs-box')).toHaveCount(4);
+    await expect(page.locator('#gs-facts')).toContainText('Version');
+    await page.locator('#gs-boxes .gs-box', { hasText: 'Outgoing email' }).click();
+    await expect(page.locator('#settings-tabs button[data-pane="email"]')).toHaveClass(/on/);
+});
