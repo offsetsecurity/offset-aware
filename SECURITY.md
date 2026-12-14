@@ -40,7 +40,8 @@ We will credit you by name if you want that.
 
 `docs/SECURITY_ASSESSMENT.md` records how each release is tested, what was
 found and what was done about it. Each release carries a software bill of
-materials (`offset-aware-<version>.sbom.cdx.json`).
+materials (`offset-aware-<version>.sbom.cdx.json`) and a cryptography bill of
+materials (`offset-aware-<version>.cbom.cdx.json`).
 
 ## What is in scope
 
