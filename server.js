@@ -223,18 +223,25 @@ const loginLimiter = rateLimit({
     message: { error: 'Too many login attempts. Please try again later.' }
 });
 
-// And per account, wherever the attempts come from: after ten wrong passwords
-// for one ID in fifteen minutes that ID has to wait, so guessing from many
-// addresses at once gets nowhere either. A right password does not count.
-const accountLimiter = rateLimit({
+// And per account. Ten wrong passwords for one ID from one address make that
+// address wait, so a stranger cannot lock the real person out from elsewhere.
+// A far higher ceiling across all addresses still stops guessing from many at
+// once. A right password does not count.
+const idOf = (req) => String((req.body && req.body.emp_id) || '').toLowerCase().slice(0, 100);
+const wrongPasswords = (max, keyGenerator) => rateLimit({
     windowMs: 15 * 60 * 1000,
-    max: Number(process.env.WRONG_PASSWORDS_PER_15_MIN) || 10,
-    keyGenerator: (req) => 'id:' + String((req.body && req.body.emp_id) || '').toLowerCase().slice(0, 100),
+    max,
+    keyGenerator,
+    validate: { keyGeneratorIpFallback: false },
     skipSuccessfulRequests: true,
     standardHeaders: false,
     legacyHeaders: false,
     message: { error: 'Too many wrong passwords for this ID. Please try again in fifteen minutes.' }
 });
+const accountLimiter = [
+    wrongPasswords(Number(process.env.WRONG_PASSWORDS_PER_15_MIN) || 10, (req) => 'id:' + idOf(req) + '|' + req.ip),
+    wrongPasswords(Number(process.env.WRONG_PASSWORDS_ALL_ADDRESSES) || 100, (req) => 'id:' + idOf(req)),
+];
 
 // New passwords: twelve characters or more.
 const MIN_PASSWORD = 12;
