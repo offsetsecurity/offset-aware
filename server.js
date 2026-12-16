@@ -260,6 +260,10 @@ async function getTransporter() {
             host: settings.smtp_host,
             port: Number(settings.smtp_port) || 587,
             secure: settings.smtp_secure === 'true',
+            // A mail server elsewhere must encrypt: the sign-in details and the
+            // mail password are never sent in the clear. MAIL_ALLOW_PLAIN=1 is
+            // for an old internal relay that cannot.
+            requireTLS: process.env.MAIL_ALLOW_PLAIN !== '1' && !/^(localhost|127\.0\.0\.1|::1)$/i.test(settings.smtp_host),
             auth: { user: settings.smtp_user, pass: decryptSmtpPass(settings.smtp_pass) },
         }),
         mailFrom: settings.mail_from || '"Offset Aware" <admin@offset-aware.local>'
@@ -2230,7 +2234,10 @@ app.post('/api/admin/smtp', requireAdmin, async (req, res) => {
     let finalPass = smtp_pass;
     if (smtp_pass === '********' || !smtp_pass) {
         const currentSettings = await getSettings();
-        finalPass = currentSettings.smtp_pass || '';
+        // The saved password belongs to the saved server. Another server or user
+        // name needs it typed again, or it would be handed to whoever answers.
+        const same = (currentSettings.smtp_host || '') === (smtp_host || '') && (currentSettings.smtp_user || '') === (smtp_user || '');
+        finalPass = same ? currentSettings.smtp_pass || '' : '';
     } else {
         finalPass = encryptSmtpPass(smtp_pass);
     }
