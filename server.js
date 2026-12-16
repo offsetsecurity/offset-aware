@@ -200,10 +200,19 @@ app.use('/training', (req, res, next) => {
     next();
 });
 
-app.use(express.static(path.join(__dirname, 'public'), {
-    etag: false,
-    maxAge: '0'
-}));
+// The page's own files are served folder by folder and file by file, never the
+// whole public folder. Course files live in public/training, and serving public
+// as one folder let an address such as //training/... or /%74raining/... reach
+// them without passing the sign-in check above. They are served at /training
+// only, behind that check.
+const PUBLIC_DIR = path.join(__dirname, 'public');
+const STATIC = { etag: false, maxAge: '0' };
+app.use('/assets', express.static(path.join(PUBLIC_DIR, 'assets'), STATIC));
+app.use('/brand', express.static(path.join(PUBLIC_DIR, 'brand'), STATIC));
+app.use('/training', express.static(path.join(PUBLIC_DIR, 'training'), STATIC));
+for (const file of ['jspdf.umd.min.js', 'logo.png', 'look.css']) {
+    app.get('/' + file, (req, res) => res.sendFile(path.join(PUBLIC_DIR, file)));
+}
 
 // Rate limiter for authentication to slow brute-force attempts.
 const loginLimiter = rateLimit({
