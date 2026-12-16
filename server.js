@@ -696,6 +696,7 @@ app.post('/api/training/video-complete', requireAuth, express.json(), (req, res)
 
 // The pass mark. The server marks every quiz against it.
 const QUIZ_PASS_PERCENT = 80;
+const MAX_QUIZ_FAILS_PER_HOUR = 5;
 // —— Which training modules this server has ——————————————————
 // The videos are not in the Windows installer: the administrator chooses which
 // modules to download while installing, and that is the only time Offset Aware
@@ -1073,6 +1074,14 @@ app.post('/api/training/quiz/:id', requireAuth, express.json(), (req, res) => {
     }
     if (quiz.qs.some((x, i) => !chosen.has(i))) return res.status(400).json({ error: 'Please answer all questions before submitting.' });
 
+    // Five wrong tries at one quiz in an hour, then a pause: without it the
+    // answers can be found one at a time and the training record means nothing.
+    const since = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+    db.get("SELECT COUNT(*) AS n FROM quiz_attempts WHERE user_id = ? AND module_id = ? AND passed = 0 AND attempted_at > ?",
+        [userId, module_id, since], (limitErr, tries) => {
+    if (limitErr) return res.status(500).json({ error: 'Database error' });
+    if (tries.n >= MAX_QUIZ_FAILS_PER_HOUR) return res.status(429).json({ error: 'Too many wrong tries. Watch the video again and try in an hour.' });
+
     const total = quiz.qs.length;
     const correct = quiz.qs.filter((x, i) => chosen.get(i) === x.a).length;
     const score = Math.round((correct / total) * 100);
@@ -1147,6 +1156,7 @@ app.post('/api/training/quiz/:id', requireAuth, express.json(), (req, res) => {
         });
         });
     }
+    });
 });
 
 // Admin: Get all training records
