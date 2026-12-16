@@ -1963,7 +1963,7 @@ function unknownNames(text, known) {
 // A person already here is not added twice. When their row says a job or
 // which training applies, that replaces theirs, so the same list can be
 // uploaded again to give out training. Their name, email and password stay.
-app.post('/api/admin/users/import', requireAdmin, staffListUpload, (req, res) => {
+app.post('/api/admin/users/import', requireAdmin, staffListUpload, async (req, res) => {
     if (!req.file) return res.status(400).json({ error: 'No file uploaded' });
     
     const content = req.file.buffer.toString('utf8').replace(/^\uFEFF/, '');
@@ -1981,8 +1981,16 @@ app.post('/api/admin/users/import', requireAdmin, staffListUpload, (req, res) =>
     // Each person their own starting password, shown once to the administrator and emailed when email is set up.
     const accounts = [];
     
+    // Passwords are hashed first, in the background: hashing inside the loop
+    // below held up everybody else's requests for the whole import.
+    const prepared = [];
+    for (let i = 1; i < lines.length; i++) {
+        const password = startingPassword();
+        prepared[i] = { password, hash: await bcrypt.hash(password, 10) };
+    }
+
     const stmt = db.prepare("INSERT INTO users (emp_id, name, email, password, require_password_change) VALUES (?, ?, ?, ?, 1)");
-    
+
     db.serialize(() => {
         db.exec("BEGIN TRANSACTION");
         // Start from 1 to skip header row
@@ -2001,8 +2009,8 @@ app.post('/api/admin/users/import', requireAdmin, staffListUpload, (req, res) =>
             const frameworks = parseFrameworks(cols[4]);
             for (const n of unknownNames(cols[3], jobNames).concat(unknownNames(cols[4], frameworkNames))) unknown.add(n);
 
-            const password = startingPassword();
-            stmt.run([emp_id, name, email, bcrypt.hashSync(password, 10)], function(err) {
+            const { password, hash } = prepared[i];
+            stmt.run([emp_id, name, email, hash], function(err) {
                 if (err && (jobs.length || frameworks.length)) existing.push([emp_id, jobs, frameworks]);
                 else if (err) skipped++;
                 else {
