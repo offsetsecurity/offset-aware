@@ -79,9 +79,10 @@ const dbPath = path.resolve(process.env.DB_PATH || path.join(__dirname, 'databas
 const dataDir = path.dirname(dbPath);
 if (!fs.existsSync(dataDir)) fs.mkdirSync(dataDir, { recursive: true });
 
-// Trust the reverse proxy (Nginx/Caddy/Render) so secure cookies and client
-// IP detection (for rate limiting) work behind TLS termination.
-app.set('trust proxy', 1);
+// A forwarded address is believed only when the administrator says there is a
+// reverse proxy in front (TRUST_PROXY=1). Without one, anybody could send a
+// made-up X-Forwarded-For and walk past the sign-in limit.
+if (process.env.TRUST_PROXY === '1') app.set('trust proxy', 1);
 
 // One line per request. Line breaks are taken out of the address, so a request
 // cannot write lines of its own into the log.
@@ -238,6 +239,19 @@ const accountLimiter = rateLimit({
 
 // New passwords: twelve characters or more.
 const MIN_PASSWORD = 12;
+
+// Long is not enough: the passwords everybody tries first are refused too.
+const COMMON_WORDS = /^(?:password|passw0rd|p@ssw0rd|qwerty|qwertyuiop|welcome|admin|administrator|letmein|changeme|iloveyou|sunshine|football|monkey|dragon|trustno1|abc123|offset|aware)+[0-9!@#$%&*._-]*$/i;
+const RUNS = '0123456789012345678901234567890 abcdefghijklmnopqrstuvwxyz qwertyuiopasdfghjklzxcvbnm';
+function weakPassword(password) {
+    const p = String(password);
+    return COMMON_WORDS.test(p) || new Set(p.toLowerCase()).size < 5 || RUNS.includes(p.toLowerCase());
+}
+/** Why a new password is refused, or null. */
+function passwordProblem(password) {
+    if (typeof password !== 'string' || password.length < MIN_PASSWORD) return `Password must be at least ${MIN_PASSWORD} characters`;
+    return weakPassword(password) ? 'That password is too easy to guess. Choose another.' : null;
+}
 
 const getSettings = () => new Promise((resolve, reject) => {
     db.all("SELECT key, value FROM settings", [], (err, rows) => {
@@ -560,7 +574,7 @@ app.post('/api/setup/admin', loginLimiter, (req, res) => {
     const password = String(req.body.password || '');
 
     if (!emp_id || !name || !email || !password) return res.status(400).json({ error: 'All fields are required' });
-    if (password.length < MIN_PASSWORD) return res.status(400).json({ error: `Password must be at least ${MIN_PASSWORD} characters` });
+    if (passwordProblem(password)) return res.status(400).json({ error: passwordProblem(password) });
 
     const hash = bcrypt.hashSync(password, 10);
     // One statement, so two people submitting at the same moment cannot both
@@ -586,7 +600,7 @@ app.post('/api/force-change-password', loginLimiter, accountLimiter, (req, res) 
     const text = (v) => (typeof v === 'string' ? v : '');
     const emp_id = text(req.body.emp_id), current_password = text(req.body.current_password), new_password = text(req.body.new_password);
     if (!emp_id || !current_password || !new_password) return res.status(400).json({ error: 'All fields required' });
-    if (new_password.length < MIN_PASSWORD) return res.status(400).json({ error: `New password must be at least ${MIN_PASSWORD} characters` });
+    if (passwordProblem(new_password)) return res.status(400).json({ error: passwordProblem(new_password) });
     if (new_password === current_password) return res.status(400).json({ error: 'Choose a password different from the temporary one' });
 
     db.get("SELECT * FROM users WHERE emp_id = ?", [emp_id], (err, user) => {
@@ -1964,7 +1978,7 @@ function unknownNames(text, known) {
 // A person already here is not added twice. When their row says a job or
 // which training applies, that replaces theirs, so the same list can be
 // uploaded again to give out training. Their name, email and password stay.
-app.post('/api/admin/users/import', requireAdmin, staffListUpload, (req, res) => {
+app.post('/api/admin/users/import', requireAdmin, staffListUpload, async (req, res) => {
     if (!req.file) return res.status(400).json({ error: 'No file uploaded' });
     
     const content = req.file.buffer.toString('utf8').replace(/^\uFEFF/, '');
@@ -1982,8 +1996,16 @@ app.post('/api/admin/users/import', requireAdmin, staffListUpload, (req, res) =>
     // Each person their own starting password, shown once to the administrator and emailed when email is set up.
     const accounts = [];
     
+    // Passwords are hashed first, in the background: hashing inside the loop
+    // below held up everybody else's requests for the whole import.
+    const prepared = [];
+    for (let i = 1; i < lines.length; i++) {
+        const password = startingPassword();
+        prepared[i] = { password, hash: await bcrypt.hash(password, 10) };
+    }
+
     const stmt = db.prepare("INSERT INTO users (emp_id, name, email, password, require_password_change) VALUES (?, ?, ?, ?, 1)");
-    
+
     db.serialize(() => {
         db.exec("BEGIN TRANSACTION");
         // Start from 1 to skip header row
@@ -2002,8 +2024,8 @@ app.post('/api/admin/users/import', requireAdmin, staffListUpload, (req, res) =>
             const frameworks = parseFrameworks(cols[4]);
             for (const n of unknownNames(cols[3], jobNames).concat(unknownNames(cols[4], frameworkNames))) unknown.add(n);
 
-            const password = startingPassword();
-            stmt.run([emp_id, name, email, bcrypt.hashSync(password, 10)], function(err) {
+            const { password, hash } = prepared[i];
+            stmt.run([emp_id, name, email, hash], function(err) {
                 if (err && (jobs.length || frameworks.length)) existing.push([emp_id, jobs, frameworks]);
                 else if (err) skipped++;
                 else {
@@ -2083,6 +2105,7 @@ app.post('/api/admin/users', requireAdmin, async (req, res) => {
     const chosen = String(req.body.password || '');
     const password = chosen || startingPassword();
     if (!emp_id || !name) return res.status(400).json({ error: 'Employee ID and name are required' });
+    if (chosen && passwordProblem(chosen)) return res.status(400).json({ error: passwordProblem(chosen) });
 
     // The administrator typed this, and it is about to be emailed, so it is a
     // temporary password and the first sign-in has to replace it.
@@ -2091,12 +2114,16 @@ app.post('/api/admin/users', requireAdmin, async (req, res) => {
         if (err) return res.status(400).json({ error: 'Employee ID already exists or invalid data' });
         await setUserTraining(this.lastID, { jobs, frameworks, modules }).catch(() => {});
 
+        // No email address: nothing is sent, and the administrator hands the
+        // password over. It is never mailed to a stand-in address.
+        if (!email) return res.json({ success: true, id: this.lastID, startingPassword: chosen ? undefined : password });
+
         try {
             const { transporter, mailFrom } = await getTransporter();
             const portalUrl = process.env.PORTAL_URL || `https://localhost:${PORT}`;
-            let info = await transporter.sendMail({
+            await transporter.sendMail({
                 from: mailFrom,
-                to: email || 'test@example.com',
+                to: email,
                 subject: "Your Offset Aware sign-in details",
                 text: `Hello ${name},\n\nYour Offset Aware account has been created, for your security awareness training.\n\nAddress: ${portalUrl}\nUsername: ${emp_id}\nPassword: ${password}\n\nPlease sign in, choose your own password, and complete your training.\n`,
             });
@@ -2112,9 +2139,12 @@ app.post('/api/admin/users', requireAdmin, async (req, res) => {
 app.delete('/api/admin/users/:emp_id', requireAdmin, (req, res) => {
     const emp_id = req.params.emp_id;
     
-    db.get("SELECT id FROM users WHERE emp_id = ?", [emp_id], (err, row) => {
+    // Administrators are never deleted here. With none left, first-run opens
+    // again and whoever reaches the server first becomes the administrator.
+    db.get("SELECT id, role FROM users WHERE emp_id = ?", [emp_id], (err, row) => {
         if (err || !row) return res.status(404).json({ error: 'User not found' });
-        
+        if (row.role === 'admin') return res.status(400).json({ error: 'An administrator account cannot be deleted.' });
+
         db.run("DELETE FROM module_assignments WHERE user_id = ?", [row.id]);
         db.run("DELETE FROM user_jobs WHERE user_id = ?", [row.id]);
         db.run("DELETE FROM user_frameworks WHERE user_id = ?", [row.id]);
@@ -2177,6 +2207,7 @@ app.post('/api/admin/users/:emp_id/reset', requireAdmin, (req, res) => {
     const emp_id = req.params.emp_id;
     const { password } = req.body;
     if (!password) return res.status(400).json({ error: 'Password required' });
+    if (passwordProblem(password)) return res.status(400).json({ error: passwordProblem(password) });
 
     db.get("SELECT id, name, email FROM users WHERE emp_id = ?", [emp_id], (err, row) => {
         if (err || !row) return res.status(404).json({ error: 'User not found' });
