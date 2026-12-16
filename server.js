@@ -79,9 +79,10 @@ const dbPath = path.resolve(process.env.DB_PATH || path.join(__dirname, 'databas
 const dataDir = path.dirname(dbPath);
 if (!fs.existsSync(dataDir)) fs.mkdirSync(dataDir, { recursive: true });
 
-// Trust the reverse proxy (Nginx/Caddy/Render) so secure cookies and client
-// IP detection (for rate limiting) work behind TLS termination.
-app.set('trust proxy', 1);
+// A forwarded address is believed only when the administrator says there is a
+// reverse proxy in front (TRUST_PROXY=1). Without one, anybody could send a
+// made-up X-Forwarded-For and walk past the sign-in limit.
+if (process.env.TRUST_PROXY === '1') app.set('trust proxy', 1);
 
 // One line per request. Line breaks are taken out of the address, so a request
 // cannot write lines of its own into the log.
@@ -1976,7 +1977,7 @@ function unknownNames(text, known) {
 // A person already here is not added twice. When their row says a job or
 // which training applies, that replaces theirs, so the same list can be
 // uploaded again to give out training. Their name, email and password stay.
-app.post('/api/admin/users/import', requireAdmin, staffListUpload, (req, res) => {
+app.post('/api/admin/users/import', requireAdmin, staffListUpload, async (req, res) => {
     if (!req.file) return res.status(400).json({ error: 'No file uploaded' });
     
     const content = req.file.buffer.toString('utf8').replace(/^\uFEFF/, '');
@@ -1994,8 +1995,16 @@ app.post('/api/admin/users/import', requireAdmin, staffListUpload, (req, res) =>
     // Each person their own starting password, shown once to the administrator and emailed when email is set up.
     const accounts = [];
     
+    // Passwords are hashed first, in the background: hashing inside the loop
+    // below held up everybody else's requests for the whole import.
+    const prepared = [];
+    for (let i = 1; i < lines.length; i++) {
+        const password = startingPassword();
+        prepared[i] = { password, hash: await bcrypt.hash(password, 10) };
+    }
+
     const stmt = db.prepare("INSERT INTO users (emp_id, name, email, password, require_password_change) VALUES (?, ?, ?, ?, 1)");
-    
+
     db.serialize(() => {
         db.exec("BEGIN TRANSACTION");
         // Start from 1 to skip header row
@@ -2014,8 +2023,8 @@ app.post('/api/admin/users/import', requireAdmin, staffListUpload, (req, res) =>
             const frameworks = parseFrameworks(cols[4]);
             for (const n of unknownNames(cols[3], jobNames).concat(unknownNames(cols[4], frameworkNames))) unknown.add(n);
 
-            const password = startingPassword();
-            stmt.run([emp_id, name, email, bcrypt.hashSync(password, 10)], function(err) {
+            const { password, hash } = prepared[i];
+            stmt.run([emp_id, name, email, hash], function(err) {
                 if (err && (jobs.length || frameworks.length)) existing.push([emp_id, jobs, frameworks]);
                 else if (err) skipped++;
                 else {
@@ -2125,9 +2134,12 @@ app.post('/api/admin/users', requireAdmin, async (req, res) => {
 app.delete('/api/admin/users/:emp_id', requireAdmin, (req, res) => {
     const emp_id = req.params.emp_id;
     
-    db.get("SELECT id FROM users WHERE emp_id = ?", [emp_id], (err, row) => {
+    // Administrators are never deleted here. With none left, first-run opens
+    // again and whoever reaches the server first becomes the administrator.
+    db.get("SELECT id, role FROM users WHERE emp_id = ?", [emp_id], (err, row) => {
         if (err || !row) return res.status(404).json({ error: 'User not found' });
-        
+        if (row.role === 'admin') return res.status(400).json({ error: 'An administrator account cannot be deleted.' });
+
         db.run("DELETE FROM module_assignments WHERE user_id = ?", [row.id]);
         db.run("DELETE FROM user_jobs WHERE user_id = ?", [row.id]);
         db.run("DELETE FROM user_frameworks WHERE user_id = ?", [row.id]);
