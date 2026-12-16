@@ -240,6 +240,19 @@ const accountLimiter = rateLimit({
 // New passwords: twelve characters or more.
 const MIN_PASSWORD = 12;
 
+// Long is not enough: the passwords everybody tries first are refused too.
+const COMMON_WORDS = /^(?:password|passw0rd|p@ssw0rd|qwerty|qwertyuiop|welcome|admin|administrator|letmein|changeme|iloveyou|sunshine|football|monkey|dragon|trustno1|abc123|offset|aware)+[0-9!@#$%&*._-]*$/i;
+const RUNS = '0123456789012345678901234567890 abcdefghijklmnopqrstuvwxyz qwertyuiopasdfghjklzxcvbnm';
+function weakPassword(password) {
+    const p = String(password);
+    return COMMON_WORDS.test(p) || new Set(p.toLowerCase()).size < 5 || RUNS.includes(p.toLowerCase());
+}
+/** Why a new password is refused, or null. */
+function passwordProblem(password) {
+    if (typeof password !== 'string' || password.length < MIN_PASSWORD) return `Password must be at least ${MIN_PASSWORD} characters`;
+    return weakPassword(password) ? 'That password is too easy to guess. Choose another.' : null;
+}
+
 const getSettings = () => new Promise((resolve, reject) => {
     db.all("SELECT key, value FROM settings", [], (err, rows) => {
         if (err) return reject(err);
@@ -561,7 +574,7 @@ app.post('/api/setup/admin', loginLimiter, (req, res) => {
     const password = String(req.body.password || '');
 
     if (!emp_id || !name || !email || !password) return res.status(400).json({ error: 'All fields are required' });
-    if (password.length < MIN_PASSWORD) return res.status(400).json({ error: `Password must be at least ${MIN_PASSWORD} characters` });
+    if (passwordProblem(password)) return res.status(400).json({ error: passwordProblem(password) });
 
     const hash = bcrypt.hashSync(password, 10);
     // One statement, so two people submitting at the same moment cannot both
@@ -587,7 +600,7 @@ app.post('/api/force-change-password', loginLimiter, accountLimiter, (req, res) 
     const text = (v) => (typeof v === 'string' ? v : '');
     const emp_id = text(req.body.emp_id), current_password = text(req.body.current_password), new_password = text(req.body.new_password);
     if (!emp_id || !current_password || !new_password) return res.status(400).json({ error: 'All fields required' });
-    if (new_password.length < MIN_PASSWORD) return res.status(400).json({ error: `New password must be at least ${MIN_PASSWORD} characters` });
+    if (passwordProblem(new_password)) return res.status(400).json({ error: passwordProblem(new_password) });
     if (new_password === current_password) return res.status(400).json({ error: 'Choose a password different from the temporary one' });
 
     db.get("SELECT * FROM users WHERE emp_id = ?", [emp_id], (err, user) => {
@@ -2091,6 +2104,7 @@ app.post('/api/admin/users', requireAdmin, async (req, res) => {
     const chosen = String(req.body.password || '');
     const password = chosen || startingPassword();
     if (!emp_id || !name) return res.status(400).json({ error: 'Employee ID and name are required' });
+    if (chosen && passwordProblem(chosen)) return res.status(400).json({ error: passwordProblem(chosen) });
 
     // The administrator typed this, and it is about to be emailed, so it is a
     // temporary password and the first sign-in has to replace it.
@@ -2188,6 +2202,7 @@ app.post('/api/admin/users/:emp_id/reset', requireAdmin, (req, res) => {
     const emp_id = req.params.emp_id;
     const { password } = req.body;
     if (!password) return res.status(400).json({ error: 'Password required' });
+    if (passwordProblem(password)) return res.status(400).json({ error: passwordProblem(password) });
 
     db.get("SELECT id, name, email FROM users WHERE emp_id = ?", [emp_id], (err, row) => {
         if (err || !row) return res.status(404).json({ error: 'User not found' });
