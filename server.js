@@ -2112,9 +2112,12 @@ app.post('/api/admin/users', requireAdmin, async (req, res) => {
 app.delete('/api/admin/users/:emp_id', requireAdmin, (req, res) => {
     const emp_id = req.params.emp_id;
     
-    db.get("SELECT id FROM users WHERE emp_id = ?", [emp_id], (err, row) => {
+    // Administrators are never deleted here. With none left, first-run opens
+    // again and whoever reaches the server first becomes the administrator.
+    db.get("SELECT id, role FROM users WHERE emp_id = ?", [emp_id], (err, row) => {
         if (err || !row) return res.status(404).json({ error: 'User not found' });
-        
+        if (row.role === 'admin') return res.status(400).json({ error: 'An administrator account cannot be deleted.' });
+
         db.run("DELETE FROM module_assignments WHERE user_id = ?", [row.id]);
         db.run("DELETE FROM user_jobs WHERE user_id = ?", [row.id]);
         db.run("DELETE FROM user_frameworks WHERE user_id = ?", [row.id]);
