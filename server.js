@@ -664,6 +664,7 @@ app.get('/api/me', requireAuth, (req, res) => {
 app.post('/api/training/video-complete', requireAuth, express.json(), (req, res) => {
     const { module_id } = req.body;
     if (!module_id) return res.status(400).json({ error: 'Missing module_id' });
+    if (typeof module_id !== 'string' || !isKnownModule(module_id)) return res.status(400).json({ error: 'Unknown module' });
     
     const today = todayIso();
 
