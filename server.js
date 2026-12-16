@@ -2113,12 +2113,16 @@ app.post('/api/admin/users', requireAdmin, async (req, res) => {
         if (err) return res.status(400).json({ error: 'Employee ID already exists or invalid data' });
         await setUserTraining(this.lastID, { jobs, frameworks, modules }).catch(() => {});
 
+        // No email address: nothing is sent, and the administrator hands the
+        // password over. It is never mailed to a stand-in address.
+        if (!email) return res.json({ success: true, id: this.lastID, startingPassword: chosen ? undefined : password });
+
         try {
             const { transporter, mailFrom } = await getTransporter();
             const portalUrl = process.env.PORTAL_URL || `https://localhost:${PORT}`;
-            let info = await transporter.sendMail({
+            await transporter.sendMail({
                 from: mailFrom,
-                to: email || 'test@example.com',
+                to: email,
                 subject: "Your Offset Aware sign-in details",
                 text: `Hello ${name},\n\nYour Offset Aware account has been created, for your security awareness training.\n\nAddress: ${portalUrl}\nUsername: ${emp_id}\nPassword: ${password}\n\nPlease sign in, choose your own password, and complete your training.\n`,
             });
