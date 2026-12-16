@@ -36,7 +36,7 @@ How this was tested is in `docs/SECURITY_ASSESSMENT.md`.
      `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"`
    - `PORTAL_URL=https://your-domain`
    - `DB_PATH=/data/database.sqlite` (point at your mounted persistent volume)
-   - SMTP_* for real credential emails (otherwise Ethereal test links only)
+   - Set the mail server in Settings. With none set, Aware sends no email at all (it never uses an outside test-mail service)
 2. `npm install --omit=dev` (or `npm ci`)
 3. Run behind a process manager: `pm2 start server.js` or a `systemd` unit.
 4. Put a reverse proxy in front for HTTPS (Caddy auto-TLS is simplest):

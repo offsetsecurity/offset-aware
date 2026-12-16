@@ -239,32 +239,21 @@ const getSettings = () => new Promise((resolve, reject) => {
     });
 });
 
-// Returns an SMTP transporter. Uses configured SMTP if smtp_host is set,
-// otherwise an Ethereal test account (console preview link only, no real email).
+// Returns an SMTP transporter for the mail server the administrator set up.
+// With no mail server set it throws: Aware never falls back to an outside
+// test-mail service, so no message or address ever leaves the customer's server
+// unless the customer chose the server.
 async function getTransporter() {
     const settings = await getSettings();
-    if (settings.smtp_host) {
-        return {
-            transporter: nodemailer.createTransport({
-                host: settings.smtp_host,
-                port: Number(settings.smtp_port) || 587,
-                secure: settings.smtp_secure === 'true',
-                auth: { user: settings.smtp_user, pass: decryptSmtpPass(settings.smtp_pass) },
-            }),
-            isEthereal: false,
-            mailFrom: settings.mail_from || '"Offset Aware" <admin@offset-aware.local>'
-        };
-    }
-    const testAccount = await nodemailer.createTestAccount();
+    if (!settings.smtp_host) throw new Error('Mail is not set up. Add a mail server in Settings first.');
     return {
         transporter: nodemailer.createTransport({
-            host: 'smtp.ethereal.email',
-            port: 587,
-            secure: false,
-            auth: { user: testAccount.user, pass: testAccount.pass },
+            host: settings.smtp_host,
+            port: Number(settings.smtp_port) || 587,
+            secure: settings.smtp_secure === 'true',
+            auth: { user: settings.smtp_user, pass: decryptSmtpPass(settings.smtp_pass) },
         }),
-        isEthereal: true,
-        mailFrom: '"Offset Aware (Simulated)" <test@example.com>'
+        mailFrom: settings.mail_from || '"Offset Aware" <admin@offset-aware.local>'
     };
 }
 
@@ -2093,7 +2082,7 @@ app.post('/api/admin/users', requireAdmin, async (req, res) => {
         await setUserTraining(this.lastID, { jobs, frameworks, modules }).catch(() => {});
 
         try {
-            const { transporter, isEthereal, mailFrom } = await getTransporter();
+            const { transporter, mailFrom } = await getTransporter();
             const portalUrl = process.env.PORTAL_URL || `https://localhost:${PORT}`;
             let info = await transporter.sendMail({
                 from: mailFrom,
@@ -2101,9 +2090,7 @@ app.post('/api/admin/users', requireAdmin, async (req, res) => {
                 subject: "Your Offset Aware sign-in details",
                 text: `Hello ${name},\n\nYour Offset Aware account has been created, for your security awareness training.\n\nAddress: ${portalUrl}\nUsername: ${emp_id}\nPassword: ${password}\n\nPlease sign in, choose your own password, and complete your training.\n`,
             });
-            const previewUrl = isEthereal ? nodemailer.getTestMessageUrl(info) : null;
-            if (previewUrl) console.log("Email Preview URL: %s", previewUrl);
-            res.json({ success: true, id: this.lastID, emailPreview: previewUrl, startingPassword: chosen ? undefined : password });
+            res.json({ success: true, id: this.lastID, startingPassword: chosen ? undefined : password });
         } catch (mailErr) {
             console.error("Mail Error:", mailErr);
             res.json({ success: true, id: this.lastID, warning: 'User created but email failed to send.', startingPassword: chosen ? undefined : password });
@@ -2189,11 +2176,10 @@ app.post('/api/admin/users/:emp_id/reset', requireAdmin, (req, res) => {
         db.run("UPDATE users SET password = ?, require_password_change = 1 WHERE id = ?", [hash, row.id], async function(err) {
             if (err) return res.status(500).json({ error: 'Database error' });
             
-            let previewUrl = null;
             let emailError = null;
             if (row.email) {
                 try {
-                    const { transporter, isEthereal, mailFrom } = await getTransporter();
+                    const { transporter, mailFrom } = await getTransporter();
                     const portalUrl = process.env.PORTAL_URL || `https://localhost:${PORT}`;
                     const info = await transporter.sendMail({
                         from: mailFrom,
@@ -2201,7 +2187,7 @@ app.post('/api/admin/users/:emp_id/reset', requireAdmin, (req, res) => {
                         subject: "Your Offset Aware password has been reset",
                         text: `Hello ${row.name},\n\nYour Offset Aware password has been reset by an administrator.\n\nAddress: ${portalUrl}\nUsername: ${emp_id}\nNew Temporary Password: ${password}\n\nPlease log in and change your password immediately.\n`,
                     });
-                    if (isEthereal) previewUrl = nodemailer.getTestMessageUrl(info);
+                    
                 } catch (e) {
                     console.error("Failed to send reset email to", row.email, e);
                     emailError = e.message;
@@ -2210,7 +2196,7 @@ app.post('/api/admin/users/:emp_id/reset', requireAdmin, (req, res) => {
                 emailError = "User has no email address on file.";
             }
             
-            res.json({ success: true, emailPreview: previewUrl, emailError: emailError });
+            res.json({ success: true, emailError: emailError });
         });
     });
 });
@@ -2351,7 +2337,7 @@ app.post('/api/test-email', requireAdmin, async (req, res) => {
         if (err || !user || !user.email) return res.status(400).json({ error: 'Admin email not found in database. Cannot send test.' });
         
         try {
-            const { transporter, isEthereal, mailFrom } = await getTransporter();
+            const { transporter, mailFrom } = await getTransporter();
             const mailOptions = {
                 from: mailFrom,
                 to: user.email,
@@ -2360,7 +2346,7 @@ app.post('/api/test-email', requireAdmin, async (req, res) => {
             };
             
             const info = await transporter.sendMail(mailOptions);
-            const msg = isEthereal ? `Ethereal preview link generated in console.` : `Test email successfully sent to ${user.email}.`;
+            const msg = `Test email successfully sent to ${user.email}.`;
             logSmtp('info', `Test email sent to ${user.email}`);
             res.json({ success: true, message: msg });
         } catch (error) {
