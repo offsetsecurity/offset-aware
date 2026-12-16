@@ -79,9 +79,10 @@ const dbPath = path.resolve(process.env.DB_PATH || path.join(__dirname, 'databas
 const dataDir = path.dirname(dbPath);
 if (!fs.existsSync(dataDir)) fs.mkdirSync(dataDir, { recursive: true });
 
-// Trust the reverse proxy (Nginx/Caddy/Render) so secure cookies and client
-// IP detection (for rate limiting) work behind TLS termination.
-app.set('trust proxy', 1);
+// A forwarded address is believed only when the administrator says there is a
+// reverse proxy in front (TRUST_PROXY=1). Without one, anybody could send a
+// made-up X-Forwarded-For and walk past the sign-in limit.
+if (process.env.TRUST_PROXY === '1') app.set('trust proxy', 1);
 
 // One line per request. Line breaks are taken out of the address, so a request
 // cannot write lines of its own into the log.
