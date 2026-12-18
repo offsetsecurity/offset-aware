@@ -48,6 +48,15 @@ Because the entire application relies on an embedded SQLite database, backups ar
 3. Copy the whole folder to your secure backup location. `database.sqlite` holds every record; `certs` holds the HTTPS certificate.
 4. Restart the Windows Service: `Start-Service isotrainingportal.exe`
 
+### Putting a backup back
+1. Stop the service: `Stop-Service isotrainingportal.exe`
+2. Copy the backed-up folder over the data folder, `C:\ProgramData\Offset Security\ISO Training Portal\`.
+3. Start the service: `Start-Service isotrainingportal.exe`
+
+Keep the same `SESSION_SECRET` in the settings file (.env). With a different one everybody must sign in again and the saved mail password stops working: open Settings, Outgoing email, and type it again. Logs never grow past 15 MB in all.
+
+To go back to an earlier version after an update, stop the service, install the earlier version, put back the backup made before the update, and start the service.
+
 ### Automated Backups
 It is highly recommended that IT teams configure a Windows Scheduled Task or enterprise backup solution (e.g., Veeam) to routinely copy the `database.sqlite` file during off-hours.
 

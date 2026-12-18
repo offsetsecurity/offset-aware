@@ -150,7 +150,10 @@ them with their sizes and downloads the ones you tick; **Courses → Course
 packs** does the same at any time, and is how packs are added on Docker. Each
 comes from Offset Security's release page and is checked against its published
 checksum before it is used. Otherwise Aware runs entirely on your server and
-nothing about your staff or their training is sent anywhere. The [course catalogue](COURSE_CATALOGUE.md) lists
+nothing about your staff or their training is sent anywhere. The only other
+thing that contacts the internet is **Check for updates** in Settings, which
+asks GitHub for the newest version number, and only when an administrator
+clicks it. The [course catalogue](COURSE_CATALOGUE.md) lists
 every course in every pack.
 
 - **Courses → Who takes what** shows which courses are on this server.

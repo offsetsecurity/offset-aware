@@ -8,8 +8,11 @@ This document shows **where data goes** inside Offset Aware and
 (`server.js`, `logger.js`, `setup.ps1`), not from a template — every control
 below points to a real mechanism in the product.
 
-Aware is a single **on-premise Windows service**. No data leaves the
-customer network except outbound email, which the customer configures.
+Aware is a single **on-premise Windows service**. No staff or training
+data leaves the customer network. The outbound traffic is email, which the
+customer configures, and two things an administrator starts by clicking: the
+update check (asks GitHub for the newest version number) and adding a course
+pack (downloads it from Offset Security's release page).
 
 ---
 
