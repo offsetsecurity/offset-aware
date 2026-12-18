@@ -34,9 +34,13 @@ We will credit you by name if you want that.
 - On Windows, the data folder and the settings file can be opened only by
   administrators of the server. In Docker, Aware runs as an unprivileged user
   and cannot change its own code.
-- It runs entirely on your server. Nothing is sent anywhere, and it needs no
-  internet connection to work. The only outbound traffic is the reminder email
-  it sends through the SMTP server you configure.
+- It runs entirely on your server and needs no internet connection to work.
+  Your staff's data is never sent anywhere. The only outbound traffic is the
+  reminder email it sends through the mail server you configure, and two
+  things an administrator starts by clicking: **Check for updates** asks
+  GitHub for the newest version number, and **Add a course pack** downloads
+  the pack from Offset Security's release page. Nothing else contacts the
+  internet, and none of it carries your staff's data.
 
 `docs/SECURITY_ASSESSMENT.md` records how each release is tested, what was
 found and what was done about it. Each release carries a software bill of

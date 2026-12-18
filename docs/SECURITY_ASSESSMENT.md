@@ -440,6 +440,16 @@ the evidence for each area.
 | Dockerfile checks passed (Trivy) | 27 of 27 | 27 of 27 |
 | Automated tests | 51 passed | 63 passed |
 
+## Releases 1.4.0 to 1.4.3
+
+These releases were checked after the assessment above, with a full go-live check on 1.4.2 (18 December 2026) and again on 1.4.3.
+
+- Upgrade 1.4.0 to 1.4.2 in place, backup and restore, going back, and a kill during first start: records unchanged.
+- Full browser test suite on a clean copy: all pass.
+- Failure tests: a full disk, a kill during a 1,500-person import, two administrators at once, a changed secret, and a certificate swap. Nothing was lost or half saved.
+- Image scan, dependency audit, code scan and a ZAP baseline scan of the running image. Findings from 1.4.2 (the sign-in limit counting right passwords, a slow staff list, one build-tool package, and untrue or missing wording in the documents) are fixed in 1.4.3.
+- Not yet covered: the Windows installer on a clean machine, the in-app updater install, and a screen-reader check.
+
 The component list (SBOM) is published with the release as
 `offset-aware-1.3.0.sbom.cdx.json`.
 

@@ -343,6 +343,34 @@ It holds every training record, the course packs, and the
 administrator account. Copy it out before you move Aware to another
 machine.
 
+**Back it up.** In your folder, with Aware stopped (`docker compose down`):
+
+    mkdir backup
+    docker run --rm --user root -v offset-aware_data:/data -v "%cd%\backup:/backup" ghcr.io/offsetsecurity/offset-aware:latest tar czf /backup/aware-data.tar.gz -C /data .
+
+Start it again with `docker compose up -d`. Keep the backup, and your
+`.env` file (it holds `SESSION_SECRET`), somewhere safe.
+
+**Put a backup back.** On the same machine or a new one, with Aware stopped
+and a new empty data volume (`docker compose down -v` deletes the old one,
+so only do this when you mean to replace it):
+
+    docker run --rm --user root -v offset-aware_data:/data -v "%cd%\backup:/backup" ghcr.io/offsetsecurity/offset-aware:latest sh -c "tar xzf /backup/aware-data.tar.gz -C /data && chown -R portal:portal /data"
+
+Then `docker compose up -d`. The last part, `chown`, matters: without it
+the data folder belongs to root, Aware cannot write to it, and the page
+does not load. Use the same `SESSION_SECRET` as before. With a different one
+everybody has to sign in again, and the saved mail password stops working:
+open **Settings → Outgoing email** and type it again.
+
+**Going back to the last version.** Before you update, make the backup above.
+To go back, stop Aware, put the old version number in your compose file
+(for example `offset-aware:1.4.2`), put the backup back as above, and
+start it.
+
+**Log size.** Aware keeps its logs in the data volume and never lets them
+grow past 15 MB in all.
+
 ---
 
 # Part 11. Updating it
