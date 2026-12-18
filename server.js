@@ -1205,8 +1205,21 @@ app.get('/api/admin/records', requireAdmin, (req, res) => {
             if (err) return res.status(500).json({ error: err.message });
 
             // Per person and module: how many attempts failed, and the last one.
+            // Grouped once, so each person is a lookup and not a search of every
+            // attempt and record on the server (5,000 people took seconds).
+            const attemptsBy = new Map();
+            for (const a of attempts) {
+                const k = a.user_id + '|' + a.module_id;
+                if (!attemptsBy.has(k)) attemptsBy.set(k, []);
+                attemptsBy.get(k).push(a);
+            }
+            const recordsBy = new Map();
+            for (const r of records) {
+                if (!recordsBy.has(r.user_id)) recordsBy.set(r.user_id, []);
+                recordsBy.get(r.user_id).push(r);
+            }
             const tally = (userId, moduleId) => {
-                const mine = attempts.filter(a => a.user_id === userId && a.module_id === moduleId);
+                const mine = attemptsBy.get(userId + '|' + moduleId) || [];
                 if (!mine.length) return null;
                 const last = mine[mine.length - 1];
                 return {
@@ -1238,7 +1251,7 @@ app.get('/api/admin/records', requireAdmin, (req, res) => {
             const frameworksOf = listOf(frameworkRows, 'framework');
             const modulesOf = listOf(moduleRows, 'module_id');
             const result = users.map(u => {
-                const userRecords = records.filter(r => r.user_id === u.id).map(r => describeRecord(r, months));
+                const userRecords = (recordsBy.get(u.id) || []).map(r => describeRecord(r, months));
                 const required = requiredFor(u.id, reqs);
                 // Every module this person must do or has a record for.
                 const ids = [...new Set(required.concat(userRecords.map(r => r.module_id).filter(Boolean)))];
