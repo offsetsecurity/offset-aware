@@ -219,6 +219,9 @@ for (const file of ['jspdf.umd.min.js', 'logo.png', 'look.css']) {
 const loginLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,
     max: Number(process.env.LOGIN_ATTEMPTS_PER_15_MIN) || 10,
+    // Only failed tries count. Many people behind one office address sign in
+    // each morning; right passwords must not use up the limit for the rest.
+    skipSuccessfulRequests: true,
     standardHeaders: true,
     legacyHeaders: false,
     message: { error: 'Too many login attempts. Please try again later.' }
