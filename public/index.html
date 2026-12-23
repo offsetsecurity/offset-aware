@@ -1149,12 +1149,10 @@
 
                         <div class="st-pane" data-pane="updates">
                         <div class="card">
-                            <div class="st-head"><span class="st-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.9-3M4 13a8 8 0 0 0 14.9 3"/><path d="M5 4v4h4M19 20v-4h-4"/></svg></span><div><h2>Updates</h2><p>Aware checks Offset Security's release page. Nothing is downloaded or installed until you ask for it here.</p></div></div>
+                            <div class="st-head"><span class="st-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.9-3M4 13a8 8 0 0 0 14.9 3"/><path d="M5 4v4h4M19 20v-4h-4"/></svg></span><div><h2>Updates</h2><p>Aware checks Offset Security's release page when you ask, and tells you how to update. It never downloads or installs anything by itself.</p></div></div>
                             <div class="st-version"><span>Installed version</span><strong id="update-current">checking...</strong></div>
                             <p id="update-latest" style="margin: 0 0 1rem 0; color: var(--text-muted);"></p>
                             <button class="btn" id="update-check-btn" onclick="checkForUpdate()">Check for updates</button>
-                            <button class="btn btn-primary" id="system-update-btn" onclick="triggerSystemUpdate()" style="display:none;">Install update</button>
-                            <p id="system-update-msg" style="margin-top: 1rem; font-weight: 600;"></p>
                         </div>
                         </div>
                     </div>
@@ -1356,9 +1354,9 @@
                         <div class="st-head"><span class="st-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.9-3M4 13a8 8 0 0 0 14.9 3"/><path d="M5 4v4h4M19 20v-4h-4"/></svg></span><div><h3>Updates and backups</h3></div></div>
 
                         <h4>Updates</h4>
-                        <p>The <strong>Updates</strong> tab in <strong>Settings</strong> shows the version installed. <strong>Check for updates</strong> looks at Offset Security's release page. Nothing is downloaded or installed until you ask.</p>
+                        <p>The <strong>Updates</strong> tab in <strong>Settings</strong> shows the version installed. <strong>Check for updates</strong> looks at Offset Security's release page and says how to update. Aware never downloads or installs a new version by itself. Make a backup first.</p>
                         <ul>
-                            <li><strong>On Docker</strong>, <strong>Install update</strong> does it for you. A second container pulls the new version and restarts Aware, and puts the old version back if the new one does not start.</li>
+                            <li><strong>On Docker</strong>, on the server, put the new version number in the <code>PORTAL_IMAGE</code> line of your <code>.env</code> file (leave it if it ends in <code>:latest</code>). Then, in that folder, run <code>docker compose pull</code> and <code>docker compose up -d</code>. Your data is kept. If the server was set up with version 1.4.3 or earlier, first take out the old updater, once: run <code>docker compose --profile updates rm -sf updater</code> and delete the <code>COMPOSE_PROFILES</code> line from <code>.env</code>.</li>
                             <li><strong>On Windows</strong>, it gives you a link. Download the new installer and run it. Your data, port and settings are kept.</li>
                         </ul>
 
@@ -3466,12 +3464,9 @@
             } catch(e) { console.error("Failed to load SMTP settings", e); }
         }
 
-        let updateTarget = null;
-
         async function checkForUpdate() {
             const btn = document.getElementById('update-check-btn');
             const latestEl = document.getElementById('update-latest');
-            const installBtn = document.getElementById('system-update-btn');
             btn.disabled = true;
             latestEl.textContent = 'Checking...';
             try {
@@ -3481,14 +3476,23 @@
                 if (data.error) {
                     latestEl.textContent = data.error;
                 } else if (data.newer) {
-                    updateTarget = data.latest;
                     latestEl.textContent = 'Version ' + data.latest + ' is available.';
-                    if (data.can_install) {
-                        installBtn.style.display = 'inline-block';
+                    if (data.docker) {
+                        // Done on the server, by whoever runs Docker there.
+                        const code = (text) => {
+                            const c = document.createElement('code');
+                            c.textContent = text;
+                            return c;
+                        };
+                        latestEl.append(
+                            ' Make a backup first. Then, on the server, in the folder that holds compose.yaml, set this line in .env (leave it if it ends in :latest): ',
+                            code('PORTAL_IMAGE=ghcr.io/offsetsecurity/offset-aware:' + data.latest),
+                            '. Then run ', code('docker compose pull'), ' and ', code('docker compose up -d'),
+                            '. Your data and settings are kept. If this server was set up with version 1.4.3 or earlier, first take out the old updater, once: run ',
+                            code('docker compose --profile updates rm -sf updater'),
+                            ' and delete the COMPOSE_PROFILES line from .env.');
                     } else {
-                        // The Windows installer is itself the update, so there is
-                        // nothing here to press. Say where to get it.
-                        installBtn.style.display = 'none';
+                        // The Windows installer is itself the update. Say where to get it.
                         latestEl.appendChild(document.createTextNode(' Download the new installer from '));
                         if (/^https:\/\//.test(data.download_url || '')) {
                             const a = document.createElement('a');
@@ -3502,84 +3506,11 @@
                     }
                 } else {
                     latestEl.textContent = 'This is the newest version.';
-                    installBtn.style.display = 'none';
                 }
             } catch (e) {
                 latestEl.textContent = 'Could not reach the release page. This server may have no internet access, which is fine - update it by hand instead.';
             }
             btn.disabled = false;
-        }
-
-        // While the updater works, the portal it is replacing goes away. So the
-        // page keeps asking, tolerates the gap, and says what is happening.
-        async function followUpdate() {
-            const msgEl = document.getElementById('system-update-msg');
-            for (let i = 0; i < 120; i++) {
-                await new Promise(r => setTimeout(r, 3000));
-                try {
-                    const res = await fetch('/api/admin/update/status', { cache: 'no-store' });
-                    const s = await res.json();
-                    if (s.message) msgEl.textContent = s.message;
-                    if (s.state === 'done') {
-                        msgEl.textContent = s.message + ' Reloading...';
-                        setTimeout(() => window.location.reload(), 2000);
-                        return;
-                    }
-                    if (s.state === 'failed') { msgEl.style.color = 'crimson'; return; }
-                } catch (e) {
-                    msgEl.textContent = 'Restarting...';
-                }
-            }
-        }
-
-        async function triggerSystemUpdate() {
-            const btn = document.getElementById('system-update-btn');
-            const msgEl = document.getElementById('system-update-msg');
-
-            if(!confirm('Are you sure? This will take Aware offline for a minute while it restarts.')) return;
-
-            btn.disabled = true;
-            btn.innerText = '⏳ Triggering update...';
-            msgEl.style.color = 'var(--text)';
-            msgEl.textContent = 'Contacting background service...';
-
-            try {
-                const res = await fetch('/api/admin/update', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ version: updateTarget }),
-                });
-                const data = await res.json();
-
-                if (data.success) {
-                    msgEl.style.color = 'var(--primary)';
-                    msgEl.textContent = data.message || 'Update asked for.';
-                    if (updateTarget) { followUpdate(); return; }
-                    let timeLeft = 15;
-
-                    const interval = setInterval(() => {
-                        timeLeft--;
-                        if (timeLeft <= 0) {
-                            clearInterval(interval);
-                            msgEl.textContent = 'Update complete. Reloading...';
-                            setTimeout(() => window.location.reload(), 1000);
-                        } else {
-                            btn.innerText = `⏳ Restarting (${timeLeft}s)...`;
-                            msgEl.textContent = 'Server is rebooting in the background. Please wait...';
-                        }
-                    }, 1000);
-                } else {
-                    btn.disabled = false;
-                    btn.innerText = 'Install update';
-                    msgEl.style.color = '#991b1b';
-                    msgEl.textContent = data.error || 'Update failed.';
-                }
-            } catch (err) {
-                btn.disabled = false;
-                btn.innerText = 'Install update';
-                msgEl.style.color = '#991b1b';
-                msgEl.textContent = 'Error triggering update.';
-            }
         }
 
         async function saveSmtpConfig() {

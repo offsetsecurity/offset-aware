@@ -2506,12 +2506,10 @@ app.post('/api/notify/training', requireAdmin, (req, res) => {
 // Admin: is there a newer version?
 //
 // Asks the portal's own releases page, which is public, and compares the tag
-// with the version baked into this build. Nothing is downloaded here: this
-// answers a question, and installing is a separate decision below.
+// with the version baked into this build. That is all it does: Aware never
+// downloads or installs a new version of itself. The page says how to do it.
 const RELEASES_URL = process.env.RELEASES_URL
     || 'https://api.github.com/repos/offsetsecurity/offset-aware/releases/latest';
-const UPDATE_REQUEST_DIR = process.env.UPDATE_REQUEST_DIR || '/updates/request';
-const UPDATE_STATUS_DIR = process.env.UPDATE_STATUS_DIR || '/updates/status';
 
 const isNewer = (latest, current) => {
     const parts = (v) => String(v).replace(/^v/, '').split('.').map((n) => parseInt(n, 10) || 0);
@@ -2546,14 +2544,9 @@ app.get('/api/admin/update/check', requireAdmin, async (req, res) => {
         const body = await r.json();
         const latest = String(body.tag_name || '').replace(/^v/, '');
         if (!latest) throw new Error('no version on the release page');
-        // Only Docker installs an update from here, through its updater
-        // container, which takes the version published for that release. On
-        // Windows the new installer is the update, and the page says where
-        // to get it.
-        const canInstall = process.env.INSTALL_KIND === 'docker';
         res.json({
             current, latest, newer: isNewer(latest, current),
-            can_install: canInstall,
+            docker: process.env.INSTALL_KIND === 'docker',
             download_url: body.html_url || 'https://github.com/offsetsecurity/offset-aware/releases/latest'
         });
     } catch (e) {
@@ -2563,44 +2556,17 @@ app.get('/api/admin/update/check', requireAdmin, async (req, res) => {
     }
 });
 
-// Admin: how the update is going. Written by the updater container, which
-// mounts this folder for writing and the request folder read-only.
-app.get('/api/admin/update/status', requireAdmin, (req, res) => {
+// Up to 1.4.3 a second container, the updater, installed updates when Aware
+// left a request in a folder they shared. A server set up then may still run
+// it, and each time it restarts it carries out the last request again: that
+// would put an old version back over a newer one. So clear any request left.
+if (process.env.INSTALL_KIND === 'docker') {
     try {
-        const file = path.join(UPDATE_STATUS_DIR, 'status.json');
-        if (!fs.existsSync(file)) return res.json({ state: 'idle' });
-        res.json(JSON.parse(fs.readFileSync(file, 'utf8')));
+        fs.rmSync(path.join(process.env.UPDATE_REQUEST_DIR || '/updates/request', 'update.json'), { force: true });
     } catch (e) {
-        res.json({ state: 'idle' });
+        logRuntime('error', 'Could not clear an old update request. Take the updater container out: docs/docker-guide.md, Part 11', e);
     }
-});
-
-// Admin: In-App System Update
-app.post('/api/admin/update', requireAdmin, express.json(), (req, res) => {
-    // On Docker the portal cannot replace itself - it would be swapping the
-    // image it is running inside - so it asks the updater container, by
-    // leaving a note in a folder they share.
-    if (process.env.INSTALL_KIND === 'docker') {
-        const version = String((req.body && req.body.version) || '').replace(/[^0-9.]/g, '');
-        if (!version) return res.json({ success: false, error: 'No version was given. Check for updates first.' });
-        try {
-            fs.mkdirSync(UPDATE_REQUEST_DIR, { recursive: true });
-            fs.writeFileSync(
-                path.join(UPDATE_REQUEST_DIR, 'update.json'),
-                JSON.stringify({ version, requestedAt: new Date().toISOString() }, null, 2),
-            );
-            logRuntime('info', `Update to ${version} requested by ${req.session.userId}`);
-            return res.json({ success: true, message: 'Update asked for. The portal will restart.' });
-        } catch (e) {
-            return res.json({
-                success: false,
-                error: 'Could not ask the updater. It is only started when COMPOSE_PROFILES=updates is in .env. ' + e.message,
-            });
-        }
-    }
-    // Anywhere else the server never fetches and runs new code by itself.
-    res.json({ success: false, error: 'Download the new installer from the release page and run it. Your data, port and settings are kept.' });
-});
+}
 
 // Errors. The caller is told what they can act on - the file is too large, the
 // wrong type, the request could not be read - and nothing about how the server

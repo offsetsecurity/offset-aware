@@ -116,8 +116,15 @@ both there.
 
 ### What is different from the Windows install
 
-- The in-app **Update** button does not work in Docker. To update, get the new
-  image and run `docker compose up -d` again. The data stays.
+- To update, put the new version number in the `PORTAL_IMAGE` line of `.env`
+  (leave it if it ends in `:latest`), then run `docker compose pull` and
+  `docker compose up -d`. The data stays. Aware never updates itself. If you
+  built the image or loaded it from a file, build or load the new one instead
+  of pulling, and put its name in that line.
+- Set up with 1.4.3 or earlier? Before you update, take the old updater
+  container out, once. Run `docker compose --profile updates rm -sf updater`,
+  then delete the `COMPOSE_PROFILES` line from `.env`. Do it before you replace
+  `compose.yaml` or move from the ISO Training Portal names.
 - The port is set by `PORTAL_PORT` in `.env`, not in Aware's settings.
 - Forgot the admin password:
   `docker compose exec -it portal node reset_admin_password.js`
@@ -143,25 +150,15 @@ certificate is the one browsers see.
 
 On GitHub, **Actions → Build a Docker image → Run workflow** builds the image.
 So does pushing a version tag: `git tag v1.0.1`, then `git push origin v1.0.1`.
-Either way two images are stored as
-`ghcr.io/offsetsecurity/offset-aware:<version>` and `:latest`, plus
-`…-updater` beside them.
+Either way the image is stored as
+`ghcr.io/offsetsecurity/offset-aware:<version>` and `:latest`.
 
-The updater is a second, small container that installs updates when an
-administrator asks for one in Aware. A container cannot replace itself -
-Aware would be swapping the image it is running inside - so that one does
-it: it pulls the new image, restarts Aware, and puts the old image back if
-the new one does not answer. Compose starts both, because `env.example` sets
-`COMPOSE_PROFILES=updates`. Delete that line if your policy does not allow a
-container access to the Docker socket; updating is then a pull and a restart by
-hand.
 To download it, the machine needs a classic GitHub token with only
 **read:packages**:
 
 ```bash
 docker login ghcr.io -u <your GitHub username>
 docker pull ghcr.io/offsetsecurity/offset-aware:latest
-docker pull ghcr.io/offsetsecurity/offset-aware-updater:latest
 ```
 
 ### Installed as the ISO Training Portal

@@ -196,13 +196,11 @@ left should end with `Portal>`. If not:
 **5.4** Wait. The first time this downloads Aware - a few hundred MB - so
 give it a few minutes.
 
-**5.5** When it finishes you see lines ending in **Started**:
+**5.5** When it finishes you see a line ending in **Started**:
 
     Container offset-aware-portal-1   Started
-    Container offset-aware-updater-1  Started
 
-Aware is now running. The second container is the updater, which installs
-updates later when an administrator asks for one.
+Aware is now running.
 
 ---
 
@@ -364,9 +362,10 @@ everybody has to sign in again, and the saved mail password stops working:
 open **Settings → Outgoing email** and type it again.
 
 **Going back to the last version.** Before you update, make the backup above.
-To go back, stop Aware, put the old version number in your compose file
-(for example `offset-aware:1.4.2`), put the backup back as above, and
-start it.
+To go back, stop Aware, put the old version number in the `PORTAL_IMAGE` line
+of your `.env` file (for example
+`PORTAL_IMAGE=ghcr.io/offsetsecurity/offset-aware:1.4.2`), put the backup back
+as above, and start it.
 
 **Log size.** Aware keeps its logs in the data volume and never lets them
 grow past 15 MB in all.
@@ -375,13 +374,45 @@ grow past 15 MB in all.
 
 # Part 11. Updating it
 
-An administrator installs updates from inside Aware: **Settings** shows
-the installed version, checks for a newer one, and installs it with a button.
+**11.1** In Aware, open **Settings → Updates** and click **Check for
+updates**. It tells you the newest version number. Aware never downloads or
+installs a new version by itself: you do it, on the server.
 
-The updater container does the work. It downloads the new version, restarts
-Aware, and puts the old version back if the new one does not answer.
+**11.2** Make a backup, as in "Back it up" above.
 
-Nothing is downloaded or installed until somebody asks for it.
+**11.3** Only if this server was set up with version 1.4.3 or earlier, and only
+once: take out the old updater. It is a second container from when Aware could
+install updates itself. It can control Docker on your server, and after a
+restart it could put an old version back. In Command Prompt:
+
+    cd C:\Offset\Portal
+    docker compose --profile updates rm -sf updater
+
+If it says there is no such service, there is nothing to take out. In the next
+step, also delete the lines that start with `COMPOSE_PROFILES=` and
+`PORTAL_INSTALL_DIR=`, or the updater comes back.
+
+**11.4** In Command Prompt, go to your folder and open your settings file:
+
+    cd C:\Offset\Portal
+    notepad .env
+
+**11.5** Find the line that starts with `PORTAL_IMAGE=`. If it ends in
+`:latest`, leave it. If it ends in a version number, change that number to
+the new one, for example:
+
+    PORTAL_IMAGE=ghcr.io/offsetsecurity/offset-aware:1.4.3
+
+Save and close Notepad.
+
+**11.6** Type these, one after the other:
+
+    docker compose pull
+    docker compose up -d
+
+The first downloads the new version, the second restarts Aware on it. Your
+data and settings are kept. If the new version does not start, see "Going
+back to the last version" above.
 
 ---
 
@@ -414,7 +445,7 @@ both `PORTAL_PORT` and `PORTAL_URL` to the same new number, save, and run
 
 **The browser says the page cannot be reached**
 
-Check it is running with `docker compose ps`. Both lines should say **Up**.
+Check it is running with `docker compose ps`. The line should say **Up**.
 Also check you typed **https**, not http.
 
 **Your staff cannot reach it from their computers**

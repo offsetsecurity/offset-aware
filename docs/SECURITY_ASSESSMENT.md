@@ -20,8 +20,8 @@ service, and an OWASP ASVS checklist.
 **Overall result: no open critical, high or medium issues.** The assessment
 found fifteen issues: three high, four medium and eight low. Twelve are fixed
 and re-tested in this release. Two low-severity design choices are accepted,
-with reasons. One low-severity item is open and waits on a fix from Docker: it
-is in the optional updater image only. Every route was checked for every role:
+with reasons. One low-severity item was in the optional updater image only; it
+is closed, because the updater was removed after version 1.4.3. Every route was checked for every role:
 none lets the wrong person in. Two OWASP ASVS items remain open: multi-factor
 sign-in and a breached-password check.
 
@@ -83,7 +83,7 @@ on a customer installation.
 | AW-12 | Low | Smaller hardening items | Fixed |
 | AW-13 | Low | Content Security Policy permits inline scripts and styles | Accepted |
 | AW-14 | Low | "Video watched" is taken on the browser's word | Accepted |
-| AW-15 | Low | Docker's own compose tool, in the optional updater image, has known flaws | Open |
+| AW-15 | Low | Docker's own compose tool, in the optional updater image, has known flaws | Closed: updater removed |
 
 ### AW-01 · Staff could record training as passed without doing it
 
@@ -208,9 +208,9 @@ script that fetched the newest code from the internet and installed it with
 full system rights, without checking what it had fetched.
 
 **Fix.** The script is removed. Outside Docker, Aware never fetches and runs
-new code by itself: the page says where to download the new installer. In
-Docker, updates still go through the separate updater container, which takes
-the image published for that release.
+new code by itself: the page says where to download the new installer. Up to
+version 1.4.3, Docker updates went through a separate updater container. It has
+since been removed, so Aware never updates itself on any installation.
 
 ### AW-08 · Sessions were not renewed at sign-in, and outlived the account
 
@@ -312,24 +312,25 @@ course is complete only when the quiz is passed as well.
 
 ### AW-15 · Docker's compose tool in the updater image
 
-Low · Open
+Low · Closed: the updater was removed after version 1.4.3
 
 **Affects.** The optional updater container only (Docker installations that
 turn on in-app updates). Not the Aware image.
 
-**What is open.** The updater includes Docker's own command-line and compose
+**What was found.** The updater included Docker's own command-line and compose
 tools, taken from Docker's official image. Trivy reports known vulnerabilities
 in the compose tool's Go libraries (4 high, 7 medium, 1 low by their published
-ratings). The newest compose release (5.6.0) still contains them, so there is
-no fixed version to move to yet.
+ratings). The newest compose release at the time (5.6.0) still contained them.
 
-**Why it is rated low here.** The updater serves no page and listens on no
-port. It runs the compose tool only against the local Docker service and the
-image registry, over HTTPS. Reaching these flaws would need control of one of
+**Why it was rated low.** The updater served no page and listened on no
+port. It ran the compose tool only against the local Docker service and the
+image registry, over HTTPS. Reaching these flaws would have needed control of one of
 those.
 
-**Plan.** The image is rebuilt from Docker's current tools at every release,
-so the fix arrives with the first release after Docker publishes it.
+**What was done.** After version 1.4.3 the updater was removed from the product
+and its image is no longer built. A server set up with 1.4.3 or earlier keeps
+the old container until it is taken out: Part 11 of `docs/docker-guide.md` says
+how.
 
 ## 4. Alerts investigated and ruled out
 
@@ -340,8 +341,8 @@ so the fix arrives with the first release after Docker publishes it.
 | Property name depends on a user-provided value | CodeQL | Saving who a course is for | The name is a course ID that has already been checked against the installed courses. |
 | Loop over user-controlled length (2) | CodeQL | Reading the imported staff list | Administrator only, and the file is limited to 5 MB. |
 | Log entry depends on a user-provided value (3) | CodeQL | Request log and log writer | Line breaks are now stripped before writing (AW-12). CodeQL does not recognise that form of the fix. |
-| File may have changed since it was checked (5) | CodeQL | Log files, certificate files and the updater's note at start-up | These check that the product's own files exist, in folders only the product and administrators can write to. |
-| Write to file depends on untrusted data (4) | CodeQL | Log writer; saving an uploaded HTTPS certificate; the update request | Each is the feature working as intended, for an administrator, writing to a fixed file name. The certificate is validated before it is kept. |
+| File may have changed since it was checked (5) | CodeQL | Log files, certificate files and, up to 1.4.3, the updater's note at start-up | These check that the product's own files exist, in folders only the product and administrators can write to. |
+| Write to file depends on untrusted data (4) | CodeQL | Log writer; saving an uploaded HTTPS certificate; up to 1.4.3, the update request | Each is the feature working as intended, for an administrator, writing to a fixed file name. The certificate is validated before it is kept. |
 | Route is not rate-limited | CodeQL | Serving the page itself | A small static page. The API behind it is rate-limited. |
 | Misleading regular expression | CodeQL | One test file | A test's own pattern; not part of the product. |
 | Session cookie has no domain / no expires (2) | Semgrep | Session set-up | Leaving the domain unset limits the cookie to the exact host, which is the stricter choice. The lifetime is set (8 hours) by `maxAge`. |
@@ -419,8 +420,6 @@ the evidence for each area.
 - **Run the Windows service as a less privileged account** (LOCAL SERVICE),
   as the other Offset products do.
 - **Add a full audit trail** of sign-ins and administrator changes.
-- **Rebuild the updater image** as soon as Docker publishes a fixed compose
-  tool (AW-15).
 - **Commission an independent penetration test** before a bank or hospital
   deployment.
 - **Code-sign the Windows installer**, scan it with a multi-engine service,
@@ -448,7 +447,7 @@ These releases were checked after the assessment above, with a full go-live chec
 - Full browser test suite on a clean copy: all pass.
 - Failure tests: a full disk, a kill during a 1,500-person import, two administrators at once, a changed secret, and a certificate swap. Nothing was lost or half saved.
 - Image scan, dependency audit, code scan and a ZAP baseline scan of the running image. Findings from 1.4.2 (the sign-in limit counting right passwords, a slow staff list, one build-tool package, and untrue or missing wording in the documents) are fixed in 1.4.3.
-- Not yet covered: the Windows installer on a clean machine, the in-app updater install, and a screen-reader check.
+- Not yet covered: the Windows installer on a clean machine, the in-app updater install (since removed), and a screen-reader check.
 
 The component list (SBOM) is published with the release as
 `offset-aware-1.3.0.sbom.cdx.json`.
