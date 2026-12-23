@@ -105,16 +105,14 @@ The short version, for somebody who knows Docker already:
 3. Set `PORTAL_URL` to the address your staff will use, and `PORTAL_PORT`
 4. `docker compose up -d`
 
-That pulls two images - Aware and its updater - and starts it. Pulling them
-needs the internet, once.
+That pulls the image and starts it. Pulling it needs the internet, once.
 
 ```
 ghcr.io/offsetsecurity/offset-aware
-ghcr.io/offsetsecurity/offset-aware-updater
 ```
 
-An install made when the images were called `iso-training-portal` moves to
-these names as DEPLOYMENT.md describes.
+An install made when the image was called `iso-training-portal` moves to
+this name as DEPLOYMENT.md describes.
 
 Your data lives in a Docker volume, so it survives stopping and restarting.
 `docker compose down` keeps it; `down -v` deletes it, with no undo.
@@ -160,8 +158,10 @@ runs out soon.
 
 - On Windows, download the new installer and run it. It keeps your database,
   your settings and the training videos already on the server.
-- On Docker, **Install update** does it for you, and puts the old version back
-  if the new one does not start.
+- On Docker, put the new version number in the `PORTAL_IMAGE` line of `.env`
+  (leave it if it ends in `:latest`), then run `docker compose pull` and
+  `docker compose up -d`. Your data is kept. Set up with 1.4.3 or earlier? Take
+  the old updater out first: Part 11 of the [Docker guide](docker-guide.md).
 
 ## Getting help
 

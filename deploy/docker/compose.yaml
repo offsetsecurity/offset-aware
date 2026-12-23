@@ -35,45 +35,6 @@ services:
       # The database, sessions, uploaded certificates, the HTTPS certificate
       # and the logs. Back this volume up; everything is in it.
       - data:/data
-      # Its half of the handoff to the updater: it may write a request, and
-      # only read what the updater reports back.
-      - update-requests:/updates/request
-      - update-status:/updates/status:ro
-
-  # ── the updater ────────────────────────────────────────────────────────────
-  # Installs updates when an administrator asks for one in the portal.
-  #
-  # A container cannot replace itself, so this one does it. Off unless
-  # COMPOSE_PROFILES=updates is in .env, because it is given the Docker socket,
-  # and that is the same as being given the machine.
-  #
-  # Least privilege otherwise: no ports, no env_file (that holds the session
-  # secret), and the request volume read-only, so the portal can ask but cannot
-  # reach anything the updater writes.
-  updater:
-    profiles: [updates]
-    image: ${PORTAL_UPDATER_IMAGE:-ghcr.io/offsetsecurity/offset-aware-updater:latest}
-    build:
-      context: ../..
-      dockerfile: deploy/docker/Dockerfile
-      target: updater
-    restart: unless-stopped
-    environment:
-      UPDATER_IMAGE_NAME: ${PORTAL_IMAGE_NAME:-ghcr.io/offsetsecurity/offset-aware}
-    healthcheck:
-      disable: true
-    volumes:
-      - /var/run/docker.sock:/var/run/docker.sock
-      # This folder: compose.yaml and .env, which is where the new image is
-      # recorded.
-      - ${PORTAL_INSTALL_DIR:-.}:/install
-      - update-requests:/updates/request:ro
-      - update-status:/updates/status
-    depends_on:
-      portal:
-        condition: service_healthy
 
 volumes:
   data:
-  update-requests:
-  update-status:
