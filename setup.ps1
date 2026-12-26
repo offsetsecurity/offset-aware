@@ -165,11 +165,31 @@ if ($nodeMajor -lt $RequiredNodeMajor) {
     }
     Write-Log "Detected OS architecture: $osArch."
 
-    $downloadUrl = "https://nodejs.org/dist/$ltsVersion/node-$ltsVersion-$osArch.msi"
+    # Throws unless the file is the one Node.js published: its SHA-256 is in their
+    # list for this version, and it is signed by the OpenJS Foundation, which
+    # makes Node.js. It runs with full rights, so size alone is not enough.
+    function Assert-NodeInstaller([string]$Path, [string]$Folder, [string]$Name) {
+        $list = (Invoke-WebRequest -Uri "$Folder/SHASUMS256.txt" -UseBasicParsing -TimeoutSec 30).Content
+        if ($list -is [byte[]]) { $list = [System.Text.Encoding]::ASCII.GetString($list) }
+        $line = @($list -split "`r?`n" | Where-Object { $_ -match ('^[0-9a-fA-F]{64}\s+' + [regex]::Escape($Name) + '$') })
+        if ($line.Count -ne 1) { throw "$Name is not in the list of checksums Node.js publishes." }
+        $expected = ($line[0] -split '\s+')[0]
+        $actual = (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash
+        if ($actual -ne $expected) { throw "The file is not the one Node.js published: its SHA-256 is $actual, not $expected." }
+        $signature = Get-AuthenticodeSignature -LiteralPath $Path
+        if ($signature.Status -ne 'Valid') { throw "The file's signature is not valid ($($signature.Status): $($signature.StatusMessage)). If this server cannot get Windows' updates to its trusted root certificates, that is a likely cause." }
+        if ($signature.SignerCertificate.Subject -notmatch '^CN=OpenJS Foundation,') {
+            throw "The file is signed by someone else: $($signature.SignerCertificate.Subject)"
+        }
+    }
+
+    $msiName = "node-$ltsVersion-$osArch.msi"
+    $downloadUrl = "https://nodejs.org/dist/$ltsVersion/$msiName"
     $installerPath = "$env:TEMP\node-installer.msi"
 
     # Download the MSI with retries so a transient network hiccup doesn't abort setup.
     $downloaded = $false
+    $lastProblem = ""
     for ($attempt = 1; $attempt -le 3 -and -not $downloaded; $attempt++) {
         try {
             Write-Log "Downloading Node.js from $downloadUrl (attempt $attempt of 3)..."
@@ -178,19 +198,23 @@ if ($nodeMajor -lt $RequiredNodeMajor) {
             # Sanity-check the size: real Node.js MSIs are ~23-27 MB, so anything
             # under 10 MB is a truncated or bogus download that msiexec would choke on.
             if ((Test-Path $installerPath) -and ((Get-Item $installerPath).Length -ge 10MB)) {
+                Assert-NodeInstaller -Path $installerPath -Folder "https://nodejs.org/dist/$ltsVersion" -Name $msiName
+                Write-Log "The download is the installer Node.js published, and its signature is valid."
                 $downloaded = $true
             } else {
                 throw "Downloaded file is missing or suspiciously small (expected at least 10 MB)."
             }
         } catch {
-            Write-Log "WARNING: Node.js download attempt $attempt failed: $($_.Exception.Message)"
+            $lastProblem = $_.Exception.Message
+            Write-Log "WARNING: Node.js download attempt $attempt failed: $lastProblem"
             if ($attempt -lt 3) { Start-Sleep -Seconds 3 }
         }
     }
 
     if (-not $downloaded) {
-        Write-Log "ERROR: Failed to download Node.js after 3 attempts."
-        [System.Windows.Forms.MessageBox]::Show("Could not download Node.js from nodejs.org. Please check your internet connection, or install Node.js $RequiredNodeMajor LTS manually and re-run setup.", "Download Failed", [System.Windows.Forms.MessageBoxButtons]::OK, [System.Windows.Forms.MessageBoxIcon]::Error) | Out-Null
+        Write-Log "ERROR: Failed to download and check Node.js after 3 attempts."
+        Remove-Item $installerPath -Force -ErrorAction SilentlyContinue
+        [System.Windows.Forms.MessageBox]::Show("Node.js was not installed. It could not be downloaded from nodejs.org, or the file did not pass the check.`n`n$lastProblem`n`nPlease check your internet connection, or install Node.js $RequiredNodeMajor LTS manually and re-run setup.", "Download Failed", [System.Windows.Forms.MessageBoxButtons]::OK, [System.Windows.Forms.MessageBoxIcon]::Error) | Out-Null
         exit 1
     }
 
