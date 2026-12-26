@@ -222,7 +222,8 @@ similar.
 and browsers do not trust a certificate they have not been told about. The
 connection is still encrypted.
 
-Click **Advanced**, then **Proceed to localhost (unsafe)**, this once.
+Click **Advanced**, then **Proceed to localhost (unsafe)**. The warning comes
+back once when Aware renews its certificate, about every two years.
 
 To make the warning go away for everyone, ask your IT team for a certificate
 for the server's name, issued by your company's own certificate authority. It
