@@ -254,6 +254,11 @@ shown to you first, with **Use it anyway** and **Cancel**.
 Once saved it is in use straight away. Nothing restarts. Reload the page to
 see the padlock. Old `http://` links are sent on to `https://`.
 
+Aware accepts only current encryption (TLS 1.3, and TLS 1.2 with ECDHE and
+AES-GCM or ChaCha20). Every current browser has it. Scripts that call Aware from
+Windows 8.1, Windows Server 2012 R2 or older may no longer connect: run them
+from a newer Windows.
+
 **Each year**, upload the renewed certificate the same way. The card shows the
 date it expires, and warns 30 days before.
 

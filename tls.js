@@ -280,10 +280,25 @@ function uploadDetails() {
 
 let live = null;
 
+// What the server agrees to: TLS 1.3, and TLS 1.2 with a fresh key for every
+// connection (ECDHE) and authenticated encryption. Node's own list also lets in
+// RSA key exchange, where one stolen key opens every recorded connection, and
+// the old CBC suites with SHA-1. Every current browser uses these.
+const TLS_RULES = {
+    minVersion: 'TLSv1.2',
+    ciphers: [
+        'TLS_AES_256_GCM_SHA384', 'TLS_CHACHA20_POLY1305_SHA256', 'TLS_AES_128_GCM_SHA256',
+        'ECDHE-ECDSA-AES128-GCM-SHA256', 'ECDHE-RSA-AES128-GCM-SHA256',
+        'ECDHE-ECDSA-AES256-GCM-SHA384', 'ECDHE-RSA-AES256-GCM-SHA384',
+        'ECDHE-ECDSA-CHACHA20-POLY1305', 'ECDHE-RSA-CHACHA20-POLY1305',
+    ].join(':'),
+};
+
 /** Puts a certificate on the running server. New connections get it at once. */
 function applyLive(options) {
     if (!live) return false;
-    live.setSecureContext(options);
+    // The rules go with it: without them the new certificate brings Node's own list back.
+    live.setSecureContext({ ...options, ...TLS_RULES });
     return true;
 }
 
@@ -308,7 +323,7 @@ function redirect(req, res) {
  * before either server reads it.
  */
 function createServer(options, app) {
-    const secure = https.createServer(options, app);
+    const secure = https.createServer({ ...options, ...TLS_RULES }, app);
     const plain = http.createServer(redirect);
     const startTls = secure.listeners('connection');
     secure.removeAllListeners('connection');
