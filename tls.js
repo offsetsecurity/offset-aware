@@ -4,7 +4,7 @@
  *
  * The portal always serves HTTPS. Until somebody gives it a real certificate
  * it makes its own, self-signed one (cert.pem and key.pem in CERT_DIR), and
- * every browser says "Not secure". An administrator fixes that by uploading
+ * every browser says "Not secure". It makes a new one before that runs out. An administrator fixes that by uploading
  * the certificate their IT team issued, under Settings.
  *
  * The uploaded one is kept as one file, uploaded-certificate.json, beside the
@@ -67,9 +67,72 @@ function optionsFrom(stored) {
         : { pfx: Buffer.from(stored.pfx, 'base64'), passphrase: unseal(stored.passphrase) };
 }
 
+// Two years. Longer than 825 days, and Apple's devices refuse it outright.
+const OWN_DAYS = 730;
+// Replaced this long before it runs out: the same 30 days as warningsFor().
+const RENEW_DAYS = 30;
+
+/**
+ * Why the self-signed pair has to be made (again), or '' when it is fine. Only
+ * a pair made here, for localhost alone and signed by itself, is ever replaced:
+ * one that somebody put in the folder by hand is theirs to renew.
+ */
+function ownPairProblem(now = Date.now()) {
+    if (!fs.existsSync(selfSignedCert) || !fs.existsSync(selfSignedKey)) return 'there is none yet';
+    let cert;
+    try {
+        cert = new crypto.X509Certificate(fs.readFileSync(selfSignedCert));
+    } catch {
+        return ''; // Not one we can tell is ours. TLS says what is wrong with it.
+    }
+    const names = [...(cert.subjectAltName || '').matchAll(/(?:DNS|IP Address):([^,]+)/g)].map((m) => m[1].trim());
+    if (cert.subject !== 'CN=localhost' || cert.issuer !== 'CN=localhost'
+        || names.some((n) => n !== 'localhost' && n !== '127.0.0.1')) return '';
+    if (Date.parse(cert.validTo) - now <= RENEW_DAYS * DAY) return `it runs out on ${new Date(cert.validTo).toISOString().slice(0, 10)}`;
+    try {
+        if (cert.checkPrivateKey(crypto.createPrivateKey(fs.readFileSync(selfSignedKey)))) return '';
+    } catch { /* an unreadable key is as good as none */ }
+    return 'its key does not belong to it';
+}
+
+/** Makes the self-signed pair when it is needed. True when it made one. */
+async function ensureOwnPair() {
+    const why = ownPairProblem();
+    if (!why) return false;
+    const had = fs.existsSync(selfSignedCert) && fs.existsSync(selfSignedKey);
+    const oldKey = had ? fs.readFileSync(selfSignedKey) : null;
+    try {
+        console.log(`Making a self-signed HTTPS certificate: ${why}.`);
+        const selfsigned = require('selfsigned');
+        const pems = await selfsigned.generate([{ name: 'commonName', value: 'localhost' }],
+            { algorithm: 'sha256', notAfterDate: new Date(Date.now() + OWN_DAYS * DAY) });
+        fs.mkdirSync(certDir, { recursive: true });
+        // Each written whole, then moved into place. A stop between the two
+        // moves leaves a pair that does not match, which is made again above.
+        fs.writeFileSync(`${selfSignedKey}.next`, pems.private, { mode: 0o600 });
+        fs.writeFileSync(`${selfSignedCert}.next`, pems.cert);
+        fs.renameSync(`${selfSignedKey}.next`, selfSignedKey);
+        fs.renameSync(`${selfSignedCert}.next`, selfSignedCert);
+        return true;
+    } catch (err) {
+        // The folder may be read-only. The old one still encrypts; go on with it.
+        if (!had) throw err;
+        // If only the key was moved into place, the old certificate needs its own back.
+        try {
+            if (!fs.readFileSync(selfSignedKey).equals(oldKey)) fs.writeFileSync(selfSignedKey, oldKey, { mode: 0o600 });
+        } catch (e) { console.error(`Could not put the old key back: ${e.message}`); }
+        for (const left of [`${selfSignedKey}.next`, `${selfSignedCert}.next`]) {
+            try { fs.rmSync(left, { force: true }); } catch { /* the next renewal writes over it */ }
+        }
+        console.error(`Could not renew the self-signed certificate (${err.message}). Still using the old one.`);
+        return false;
+    }
+}
+
 /**
  * The certificate to serve. The uploaded one if there is one and it can be
- * read; otherwise the self-signed pair, made here the first time.
+ * read; otherwise the self-signed pair, made here the first time and again
+ * before it runs out.
  */
 async function loadTls() {
     try {
@@ -81,13 +144,11 @@ async function loadTls() {
         // administrator can sign in and upload it again.
         console.error(`The uploaded certificate cannot be used (${err.message}). Serving the self-signed one.`);
     }
-    if (!fs.existsSync(selfSignedCert) || !fs.existsSync(selfSignedKey)) {
-        fs.mkdirSync(certDir, { recursive: true });
-        console.log('Generating self-signed HTTPS certificate...');
-        const selfsigned = require('selfsigned');
-        const pems = await selfsigned.generate([{ name: 'commonName', value: 'localhost' }], { days: 3650 });
-        fs.writeFileSync(selfSignedCert, pems.cert);
-        fs.writeFileSync(selfSignedKey, pems.private, { mode: 0o600 });
+    if (await ensureOwnPair()) {
+        // Look again, in case one was uploaded meanwhile, and serve what is found.
+        const now = await loadTls();
+        applyLive(now.options);
+        return now;
     }
     return {
         options: { cert: fs.readFileSync(selfSignedCert, 'utf8'), key: fs.readFileSync(selfSignedKey, 'utf8') },
@@ -324,7 +385,12 @@ function createServer(options, app) {
         });
     });
     live = secure;
-    secure.on('close', () => { if (live === secure) live = null; });
+    // A server can run for longer than its certificate lasts, so look once a day.
+    const daily = setInterval(() => {
+        loadTls().catch((err) => console.error(`Could not check the HTTPS certificate: ${err.message}`));
+    }, DAY);
+    daily.unref();
+    secure.on('close', () => { clearInterval(daily); if (live === secure) live = null; });
     return secure;
 }
 

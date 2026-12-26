@@ -259,5 +259,9 @@ date it expires, and warns 30 days before.
 
 **Remove uploaded certificate** puts Aware's own certificate back.
 
+Aware's own certificate lasts two years. Aware makes a new one by itself in the
+last 30 days, and browsers then show their warning once more. If your IT team
+set computers to trust the old one, they need to do it again for the new one.
+
 The certificate is kept in the data folder, so a backup of that folder
 includes its private key. Keep backups private.

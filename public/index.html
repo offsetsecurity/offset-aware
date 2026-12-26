@@ -1342,7 +1342,7 @@
                         <p>It is checked before it is used. A wrong password, a key that does not belong to the certificate, or an expired certificate is refused, with the reason. A certificate for a different name, a self-signed one, or one about to expire is shown to you first, with <strong>Use it anyway</strong> and <strong>Cancel</strong>.</p>
                         <div class="help-note">Nothing restarts. The new certificate is in use as soon as it is saved. Old <code>http://</code> links are sent on to <code>https://</code>.</div>
                         <h4>Every year</h4>
-                        <p>Certificates expire. Upload the renewed one the same way. The card shows the expiry date and warns 30 days before.</p>
+                        <p>Certificates expire. Upload the renewed one the same way. The card shows the expiry date and warns 30 days before. The one Aware makes for itself lasts two years, and Aware replaces it on its own before it runs out.</p>
                         <h4>Still warned after uploading?</h4>
                         <ul>
                             <li>The name in the address bar is not on the certificate. <code>localhost</code>, the server's IP address and <code>aware.yourcompany.local</code> are different names. The card shows which names it covers.</li>
@@ -1390,7 +1390,7 @@
                             <thead><tr><th style="width: 260px;">What you see</th><th>What to do</th></tr></thead>
                             <tbody>
                                 <tr><td>"This page can't be displayed"</td><td>The background service has stopped. Open <strong>Services</strong>, find <strong>ISO Training Portal</strong> (the service kept its old name), and click <strong>Start</strong>.</td></tr>
-                                <tr><td>The browser says the connection is not private</td><td>Expected. Aware makes its own security certificate. Choose <strong>Advanced</strong>, then continue. Each person sees this once.</td></tr>
+                                <tr><td>The browser says the connection is not private</td><td>Expected. Aware makes its own security certificate. Choose <strong>Advanced</strong>, then continue. Each person sees this once, and again when Aware renews that certificate, about every two years.</td></tr>
                                 <tr><td>Email saves but nothing arrives</td><td>Check the secure box matches the port, and that the <strong>Send emails as</strong> address is on a domain your provider has verified. The reason is in <code>smtp.log</code>.</td></tr>
                                 <tr><td>Somebody cannot sign in</td><td>Reset their password in <strong>Settings</strong>, on the <strong>Password reset</strong> tab.</td></tr>
                                 <tr><td>Nobody can sign in as administrator</td><td>See <strong>Locked out?</strong> above.</td></tr>
@@ -3362,7 +3362,7 @@
             if (status.certificate) html += certFacts(status.certificate);
             html += `<p style="color: var(--text-muted); font-size: 0.9rem;">${status.source === 'uploaded'
                 ? 'Uploaded here' + (status.upload ? ' on ' + escapeHtml(new Date(status.upload.uploadedAt).toLocaleDateString()) + ' (' + escapeHtml(status.upload.filenames.join(', ')) + ')' : '') + '.'
-                : 'This is the certificate Aware made for itself when it was installed. Upload your own to replace it.'}</p>`;
+                : 'This is the certificate Aware made for itself. Upload your own to replace it.'}</p>`;
             html += certWarnings(status.warnings);
             document.getElementById('cert-current').innerHTML = html;
             document.getElementById('cert-remove-btn').style.display = status.source === 'uploaded' ? 'inline-block' : 'none';
